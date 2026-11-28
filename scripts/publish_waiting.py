@@ -33,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from src.disclosure import ensure_disclosure, has_coupang  # noqa: E402,F401
+from src.disclosure import ensure_disclosure, has_coupang, DISC_HOLDER, DISC_PNG, DISC_FNAME, DISC_LAST_JS  # noqa: E402,F401
 
 BLOG = "https://tester188.tistory.com"
 CDP = "http://127.0.0.1:9223"
@@ -444,6 +444,18 @@ def prepare_editor(tid: str, it: dict, dry: bool = False) -> tuple[dict, list[st
     # 게이트가 진짜 잡는지 반증용 (dry-run 에서만): PW_TEST_BREAK=title 이면 제목을 일부러 틀리게 친다
     if dry and os.environ.get("PW_TEST_BREAK") == "title":
         d["typed"] = it["title"] + " X"
+    disc_js = ""
+    if DISC_HOLDER in it["html"]:
+        # 쿠팡 고지 그림(대표님 11/28 「맨 아래 그림으로」) — 붙여넣은 뒤 [[DISC]] 자리에 툴바 「첨부 → 사진」으로 올린다.
+        # 그림이 작아(15KB) 조각 나눌 필요 없이 한 번에 페이지에 싣는다. 자리표시 글자가 빠지니 글자 수도 다시 잰다.
+        import matjip_post  # noqa: E402  (늦게 불러야 서로 import 가 꼬이지 않는다)
+        b64 = base64.b64encode(Path(DISC_PNG).read_bytes()).decode()
+        disc_js = (f"await P.evaluate(([k, c]) => {{ window.__mj = window.__mj || {{}}; window.__mj[k] = c; }}, ['disc', {json.dumps(b64)}]);"
+                   + matjip_post.place_image_js(DISC_HOLDER, "disc", DISC_FNAME, "DI")
+                   + "if (!DI_r.ok) return Object.assign({}, s1, {ok:false, why:'고지 그림 실패: ' + DI_r.why});"
+                   + f"s1.srcText -= {len(DISC_HOLDER)};"
+                   + "s1.edText = await P.evaluate(() => (tinymce.get('editor-tistory').getBody().textContent || '').replace(/\\s+/g, '').length);"
+                   + "await P.evaluate(() => { const t = document.querySelector('#post-title-inp'); t.focus(); t.setSelectionRange(0, t.value.length); });")
     body = attach_js(tid) + f"""
 const D = {json.dumps(d, ensure_ascii=False)};
 await P.goto({json.dumps(BLOG + "/manage/newpost/")});
@@ -489,6 +501,7 @@ const s1 = await P.evaluate(async (D) => {{
   return {{ok:true, srcText, edText, active: document.activeElement.id}};
 }}, D);
 if (!s1.ok) return s1;
+{disc_js}
 await P.keyboard.insertText(D.typed);   // 제목은 진짜 입력으로 (JS value 대입은 저장 때 되돌아간다)
 await sleep(600);
 const s2 = await P.evaluate(async (D) => {{
@@ -607,7 +620,7 @@ return await P.evaluate(async (BTN) => {
 def commit_save(tid: str, it: dict, prepared: dict) -> tuple[dict, list[str]]:
     d = {"title": it["title"], "cat": it["cat"], "edText": prepared.get("edText"),
          "radio": VIS["radio"], "others": VIS["others"], "btn": want_btn(it), "at": it.get("at"),
-         "disc": has_coupang(it["html"])}   # 쿠팡 링크 글이면 첫 블록이 고지 상자여야 누른다(대표님 11/22)
+         "disc": has_coupang(it["html"])}   # 쿠팡 링크 글이면 마지막 블록이 고지 그림이어야 누른다(대표님 11/28)
     body = attach_js(tid) + f"""
 const D = {json.dumps(d, ensure_ascii=False)};
 // 클릭 직전, 같은 틱에서 전부 다시 확인한다. 하나라도 어긋나면 누르지 않는다.
@@ -623,7 +636,7 @@ const pre = await P.evaluate((D) => {{
     visibility: !!want && want.checked && othersOff,
     button: !!btn && btn.textContent.trim() === D.btn && !btn.disabled && btn.offsetParent !== null,
   }};
-  if (D.disc) {{ const f = tinymce.get('editor-tistory').getBody().firstElementChild; chk.disc = !!f && f.tagName === 'BLOCKQUOTE' && /쿠팡 파트너스 활동/.test(f.textContent); }}
+  if (D.disc) chk.disc = {DISC_LAST_JS};   // 마지막 블록이 고지 그림(대표님 11/28)
   if (D.at) {{   // 예약값을 못 잡았는데 누르면 「지금 공개 발행」이 된다(2026-09-04 cedar 에서 당함) — 같은 틱에 다시 본다
     const db = [...document.querySelectorAll('button')].find(b => /^\\d{{4}}-\\d{{2}}-\\d{{2}}$/.test(b.textContent.trim()) && b.offsetParent !== null);
     const [wd, hm] = D.at.split(' '); const [HH, MM] = hm.split(':');

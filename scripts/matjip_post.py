@@ -149,10 +149,12 @@ return await P.evaluate(() => ({ok: true, len: tinymce.get('editor-tistory').get
     return pw.repl(body)[0]
 
 
-def place_image(tid: str, n: int, key: str, fname: str) -> dict:
-    body = pw.attach_js(tid) + f"""
-const A = {json.dumps({"tag": f"[[IMG{n}]]", "key": key, "fname": fname})};
-return await P.evaluate(async (A) => {{
+def place_image_js(tag: str, key: str, fname: str, var: str = "PI") -> str:
+    """window.__mj[key] 에 쌓아 둔 그림을 tag 문단 자리에 툴바 「첨부 → 사진」으로 올리는 JS 조각. 결과는 `<var>_r`.
+    맛집 사진(place_image)과 괴담 고지 그림(publish_waiting.prepare_editor)이 같이 쓴다."""
+    return f"""
+const {var} = {json.dumps({"tag": tag, "key": key, "fname": fname})};
+const {var}_r = await P.evaluate(async (A) => {{
   const ed = tinymce.get('editor-tistory');
   const doc = ed.getBody();
   const holder = [...doc.querySelectorAll('p')].find(p => p.textContent.trim() === A.tag);
@@ -181,7 +183,7 @@ return await P.evaluate(async (A) => {{
   if (!inp) return {{ok:false, why:'파일 입력칸 없음'}};
   const bin = atob(window.__mj[A.key]);
   const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  const dt = new DataTransfer(); dt.items.add(new File([u8], A.fname, {{type: /\\.gif$/i.test(A.fname) ? 'image/gif' : 'image/jpeg'}}));
+  const dt = new DataTransfer(); dt.items.add(new File([u8], A.fname, {{type: /\\.gif$/i.test(A.fname) ? 'image/gif' : /\\.png$/i.test(A.fname) ? 'image/png' : 'image/jpeg'}}));
   inp.files = dt.files;
   inp.dispatchEvent(new Event('change', {{bubbles:true}}));
   let fig = null;
@@ -195,8 +197,12 @@ return await P.evaluate(async (A) => {{
   delete window.__mj[A.key];
   ed.setDirty(true); ed.fire('change');
   return {{ok:true, src: fig.querySelector('img').getAttribute('src').slice(0, 80), figs: doc.querySelectorAll('figure img').length}};
-}}, A);
+}}, {var});
 """
+
+
+def place_image(tid: str, n: int, key: str, fname: str, tag: str | None = None) -> dict:
+    body = pw.attach_js(tid) + place_image_js(tag or f"[[IMG{n}]]", key, fname) + "return PI_r;"
     return pw.repl(body, timeout=120)[0]
 
 
@@ -291,7 +297,7 @@ const s3 = await P.evaluate(() => {{
     figs: [...ed.getBody().querySelectorAll('figure img')].filter(i => /kakaocdn|daumcdn|tistory/.test(i.getAttribute('src') || '')).length,
     holders: (ed.getBody().innerHTML.match(/\\[\\[(IMG\\d+|PLACE)\\]\\]/g) || []).length,
     place: !!ed.getBody().querySelector('figure[data-ke-type=location]'),
-    disc: (() => {{ const f = ed.getBody().firstElementChild; return !!f && f.tagName === 'BLOCKQUOTE' && /쿠팡 파트너스 활동/.test(f.textContent); }})(),
+    disc: {pw.DISC_LAST_JS},
     tags: ((document.querySelector('.editor_tag') || {{}}).innerText || '').replace(/#/g, '').trim(),
     open20: !!document.getElementById('open20')?.checked, open0: !!document.getElementById('open0')?.checked, open15: !!document.getElementById('open15')?.checked,
     btnText: btn ? btn.textContent.trim() : null, btnDisabled: btn ? btn.disabled : null,
@@ -372,11 +378,14 @@ def run(path: str, dry: bool) -> int:
     it = {"title": d["title"].strip(), "cat": d.get("category", "맛집"), "at": d.get("at"), "html": d["html"]}
     if d.get("coupang"):
         it["html"] = add_coupang(it["html"], d["coupang"])
-    it["html"] = pw.ensure_disclosure(it["html"])   # 쿠팡 링크가 있으면 글 맨 위 고지 상자(대표님 11/22, 공정위 심사지침 Ⅴ.6)
+    it["html"] = pw.ensure_disclosure(it["html"])   # 쿠팡 링크가 있으면 글 맨 끝에 고지 그림 자리(대표님 11/28 「맨 아래 그림으로」)
     nb = d.get("not_before")            # 하루 새 글 한도에 걸린 글 — 그날 전엔 안 올린다(11/22: 하루 6번째 글이 캡챠 통과 뒤에도 안 생김)
     if nb and time.strftime("%Y-%m-%d") < nb:
         raise Stop(GATE, f"not_before {nb} — 오늘은 올리지 않음(하루 새 글 한도)")
-    imgs = d.get("images", [])
+    imgs = list(d.get("images", []))
+    if pw.DISC_HOLDER in it["html"]:               # 고지 그림은 사진 하나처럼 마지막 번호로 올린다
+        imgs.append(pw.DISC_PNG)
+        it["html"] = it["html"].replace(pw.DISC_HOLDER, f"[[IMG{len(imgs)}]]")
     edit_id = d.get("edit_id")          # 있으면 새 글이 아니라 그 글을 고친다(open_edit)
     n_figs = len(imgs) + len(set(re.findall(r"\[\[KEEP(\d+)\]\]", it["html"])))
     holders = sorted(set(int(x) for x in re.findall(r"\[\[IMG(\d+)\]\]", it["html"])))
@@ -439,7 +448,8 @@ def run(path: str, dry: bool) -> int:
             lock.touch()
             key = f"i{n}"
             push_image(tid, key, p)
-            pr = place_image(tid, n, key, f"matjip_{pw.TS}_{n}{'.gif' if p.lower().endswith('.gif') else '.jpg'}")   # 영상 움짤(GIF)도 사진처럼 올린다
+            fname = pw.DISC_FNAME if p == pw.DISC_PNG else f"matjip_{pw.TS}_{n}{'.gif' if p.lower().endswith('.gif') else '.jpg'}"   # 영상 움짤(GIF)도 사진처럼
+            pr = place_image(tid, n, key, fname)
             log(f"  사진 {n}/{len(imgs)}: {json.dumps(pr, ensure_ascii=False)}")
             if not pr.get("ok"):
                 raise Stop(GATE, f"사진 {n} 실패: {pr.get('why')}")
@@ -463,7 +473,7 @@ def run(path: str, dry: bool) -> int:
             "태그 없음": st.get("tags", "x") == "",
         }
         if pw.has_coupang(it["html"]):
-            g["고지 맨 위"] = bool(st.get("disc"))      # 쿠팡 링크 글은 첫 블록이 고지 상자여야 저장(대표님 11/22)
+            g["고지 그림 맨 끝"] = bool(st.get("disc"))   # 쿠팡 링크 글은 마지막 블록이 고지 그림이어야 저장(대표님 11/28)
         if d.get("place") or "[[KEEPLOC]]" in it["html"]:
             g["장소 카드"] = bool(st.get("place"))
         if it["at"]:

@@ -32,7 +32,7 @@ _GEMINI_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
 )
 
-from .disclosure import DISCLOSURE_HTML, ensure_disclosure  # noqa: E402,F401  (고지는 글 맨 위 — 2026-11-22 대표님 결정)
+# 고지(글 맨 끝 그림)는 발행 스크립트가 붙인다 — src/disclosure.py (2026-11-28 대표님)
 
 # 상품명에서 의미 없는 수식어 (관련도 판단 시 제외)
 _STOP_WORDS = {"세트", "정품", "무료배송", "당일", "특가", "할인"}
@@ -196,7 +196,7 @@ def embed_coupang_links(
     gemini_config: dict | None = None,
     logger: logging.Logger | None = None,
 ) -> str:
-    """본문 단어 2개 이상에 쿠팡 링크를 심고, 성공 시 맨 위에 고지 상자를 붙인다.
+    """본문 단어 2개 이상에 쿠팡 링크를 심는다(고지 그림은 발행 때 publish_waiting/matjip_post 가 글 끝에 붙인다).
     어떤 이유로든 실패하면 원본을 그대로 반환한다 (글 생성을 막지 않음)."""
     try:
         keys = _coupang_keys()
@@ -269,7 +269,7 @@ def embed_coupang_links(
 
         if linked == 0:
             return html_content
-        return ensure_disclosure(result + tail)
+        return result + tail
     except Exception as exc:
         if logger:
             logger.warning("쿠팡 링크 처리 실패 — 원본 유지: %s", exc)
