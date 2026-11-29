@@ -492,3 +492,7 @@
 - [쿠팡 고지 → 글 맨 끝 그림] 대표님 11/28 「글 맨 앞에 쿠팡 파트너스 문구 붙는게 좀 오바 … 검색하면 저게 맨 위에 뜨는」(실측: og:description 이 고지 문장으로 시작, /268) → 「맨 아래 그림으로」 → 「지금까지 올라간건 놔두고 앞으로 올리는 글만」.
   `assets/coupang_disclosure.png`(PIL 글자 상자, 15KB) · `src/disclosure.py` `ensure_disclosure` 가 원고 끝에 `<p>[[DISC]]</p>`(예전 맨 위 상자·맨 밑 회색 줄은 지움) → 맛집은 마지막 사진 번호로, 괴담은 `prepare_editor` 가 붙여넣은 직후 `place_image_js`(맛집과 공용)로 올린다. 게이트: 글자·그림 있는 마지막 블록에 `img[data-filename*=coupang_disclosure]`(`DISC_LAST_JS`, 반증: 뒤에 글/다른 사진/없음 → false). `embed_coupang_links` 는 이제 고지를 안 붙인다(발행 때 붙임). 두 경로 dry-run 통과.
   11/22~11/28 글(맨 위 상자)은 그대로 둔다. 맨 위 상자 일괄 스크립트 `add_disclosure.py` 는 지웠다(필요하면 git 기록에).
+
+## 2026-11-30
+- [탭 남음] 맛집 루틴 00시 회차: 로그인 풀림 → 카카오 재로그인은 성공했는데 `www.tistory.com/auth/login?redirectUrl=…manage/posts/` 탭이 「작업 탭 닫음」 뒤에도 남았다(루틴이 손으로 닫음). 작업 탭은 그대로라 재로그인 도중 새 탭이 하나 더 생기는 것으로 보인다 → `remember_tabs()`(시작 때 탭 목록) + `close_stray_login_tabs()`(끝날 때 새로 생긴 tistory/kakao 로그인 탭만 닫음)를 `publish_waiting`·`matjip_post` 에 넣음. 시험: 새 탭 1 → 0.
+- [확인] /273 쌀국수 — 고지 그림이 마지막 그림, 맨 위 상자 없음, og:description 이 본문 첫 문장으로 시작(대표님 11/28 바람대로).

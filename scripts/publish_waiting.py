@@ -737,6 +737,33 @@ return await P.evaluate(async (D) => {{
     return repl(body)[0]
 
 
+_TABS_AT_START: set[str] | None = None
+LOGIN_TAB_RE = re.compile(r"tistory\.com/auth/login|accounts\.kakao\.com|kauth\.kakao\.com")
+
+
+def remember_tabs() -> None:
+    """작업 시작 때 열려 있던 탭 — 끝날 때 이것 말고 새로 생긴 로그인 탭만 닫는다(남의 탭은 안 건드림)."""
+    global _TABS_AT_START
+    try:
+        _TABS_AT_START = {t["id"] for t in cdp_list()}
+    except Exception:
+        _TABS_AT_START = None
+
+
+def close_stray_login_tabs() -> None:
+    """로그인 풀림 → 카카오 재로그인 때 작업 탭 말고 티스토리/카카오 로그인 탭이 하나 더 남는다
+    (11/30 맛집 회차 실측: `www.tistory.com/auth/login?redirectUrl=…manage/posts/` 가 「작업 탭 닫음」 뒤에도 남음) → 이번에 생긴 것만 닫는다."""
+    if _TABS_AT_START is None:
+        return
+    try:
+        stray = [t for t in cdp_list() if t["id"] not in _TABS_AT_START and LOGIN_TAB_RE.search(t.get("url", ""))]
+    except Exception:
+        return
+    for t in stray:
+        cdp_close(t["id"])
+        log(f"  · 남은 로그인 탭 닫음: {t.get('url', '')[:80]}")
+
+
 def close_tab(tid: str) -> None:
     t0 = time.time()
     # 편집 중인 탭은 beforeunload 가 걸려 있다 — 붙은 상태에서 about:blank 로 빼낸 뒤(확인창은 repl 이 자동 수락) 닫는다
@@ -799,6 +826,7 @@ def run(args) -> int:
     summary: list[dict] = []
     code = OK
     try:
+        remember_tabs()
         lock.acquire()
         wait_no_foreign_editor(lock)
         marker = f"pwrun={TS}"
@@ -962,6 +990,7 @@ def run(args) -> int:
             if keep_tab:
                 log("편집기 탭은 남기지 않고 닫음(다음 회차가 다시 시도)")
             close_tab(tid)
+        close_stray_login_tabs()
         lock.release()
 
     (LOG_DIR / f"publish_{TS}.json").write_text(json.dumps({"exit": code, "dry": dry, "items": summary}, ensure_ascii=False, indent=1), encoding="utf-8")

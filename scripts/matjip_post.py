@@ -400,6 +400,7 @@ def run(path: str, dry: bool) -> int:
     lock, tid, backup, parked, clicked, keep_tab, code = pw.EditorLock(), None, None, False, False, False, OK
     result = {}
     try:
+        pw.remember_tabs()
         lock.acquire()
         pw.wait_no_foreign_editor(lock)
         marker = f"mjrun={pw.TS}"
@@ -541,6 +542,7 @@ def run(path: str, dry: bool) -> int:
             if keep_tab:
                 log("편집기 탭은 남기지 않고 닫음(다음 회차가 다시 시도)")
             pw.close_tab(tid)
+        pw.close_stray_login_tabs()
         lock.release()
     pw.prune_shots(code == OK)
     print(f"EXIT={code}  LOG={pw.LOG_PATH}")
