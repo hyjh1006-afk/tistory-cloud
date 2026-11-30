@@ -39,9 +39,14 @@ if (!loggedIn) {
   if (/accounts\\.kakao\\.com/.test(p.url())) {
     const hasPw = await p.evaluate(() => !!document.querySelector('input[type=password]'));
     if (hasPw) loginTried = 'password';
-    else { await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /@/.test(x.innerText || '')); if (b) b.click(); }); await sleep(7000); }
+    else {
+      await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /@/.test(x.innerText || '')); if (b) b.click(); });
+      // 11/30: 계정 클릭 뒤 카페로 돌아오는 중에 goto 를 겹치면 NavigationReadinessTimeout 으로 죽었다 → 돌아오기를 기다린다
+      try { await p.waitForURL(/subdued20club/, {timeout: 30000}); } catch (e) {}
+      await sleep(4000);
+    }
   }
-  if (!/subdued20club/.test(p.url())) { await p.goto('https://cafe.daum.net/subdued20club/RaxJ'); await sleep(5000); }
+  if (!/subdued20club/.test(p.url())) { try { await p.goto('https://cafe.daum.net/subdued20club/RaxJ', {timeout: 60000, waitUntil: 'domcontentloaded'}); } catch (e) {} await sleep(5000); }
   tl = await topLinks();
   loggedIn = tl.includes('로그아웃') && !tl.includes('로그인');
 }
