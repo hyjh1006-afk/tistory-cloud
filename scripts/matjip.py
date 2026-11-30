@@ -388,6 +388,21 @@ def cmd_favs(a) -> int:
                         continue
                     if dist_m((la, lo), (g[0]["lat"], g[0]["lon"])) <= GAP_M and len([e for e in extra if e["day"] == g[0]["t"].date()]) < 6:
                         extra.append({"uuid": u, "t": apple(cr), "day": g[0]["t"].date()})
+            pc = (sum(x["lat"] for g in p for x in g) / sum(len(g) for g in p), sum(x["lon"] for g in p for x in g) / sum(len(g) for g in p))
+            host = next((o for o in st["visits"].values() if o.get("src") == "fav" and o["status"] in ("new", "asked", "answered")
+                         and dist_m((o["lat"], o["lon"]), pc) <= FAV_SAME_M), None)
+            if host:
+                # 대표님이 나중에 더 즐겨찾기한 같은 곳 사진 → 그 방문 뒤에 붙인다(앞 번호·회전·질문은 그대로)
+                add = [x for g in p for x in g] + [e for e in extra]
+                host["uuids"] += [x["uuid"] for x in add if x["uuid"] not in host["uuids"]]
+                host["fav_uuids"] = host.get("fav_uuids", []) + [x["uuid"] for g in p for x in g if x["uuid"] not in host.get("fav_uuids", [])]
+                host["n_fav"] = len(host["fav_uuids"])
+                host["windows"] = sorted([list(w) for w in windows(host)] + [[g[0]["t"].isoformat(), g[-1]["t"].isoformat()] for g in p])
+                host["days"] = sorted(set(host.get("days") or []) | {g[0]["t"].strftime("%Y-%m-%d") for g in p})
+                host["sheet"] = str(make_sheet(host["uuids"], vdir(host["id"]) / "sheet.jpg") or "")
+                host["videos"] = find_videos(con, host)
+                print(f"ADDED\t{host['id']}\t+{len(add)}장\t날짜={','.join(host['days'])}")
+                continue
             vid = "fav-" + p[0][0]["t"].strftime("%Y%m%d")
             while vid in st["visits"]:
                 vid += "b"
