@@ -310,9 +310,10 @@ return s3;
     return pw.repl(body)
 
 
-def verify(tid: str, it: dict, n_img: int) -> dict:
+def verify(tid: str, it: dict, n_img: int, probe: str | None = None) -> dict:
+    """probe: 고친 글이면 새 본문 첫 문장 — 공개 화면에 그 문장이 있어야 「바뀌었다」(11/30: 캡챠를 늦게 풀어 저장이 안 됐는데 옛 글이 그대로 있어 성공으로 봤다)."""
     body = pw.attach_js(tid) + f"""
-const D = {json.dumps({"title": it["title"], "cat": it["cat"]}, ensure_ascii=False)};
+const D = {json.dumps({"title": it["title"], "cat": it["cat"], "probe": probe}, ensure_ascii=False)};
 if (!/tester188\\.tistory\\.com\\/manage/.test(P.url())) {{ await P.goto({json.dumps(pw.BLOG + "/manage/posts/")}); await sleep(2500); }}
 return await P.evaluate(async (D) => {{
   {pw.J_FN}
@@ -328,7 +329,7 @@ return await P.evaluate(async (D) => {{
   const t = await r.text();
   const view = (t.split('article_view')[1] || '');
   return {{found:true, id:hit.id, visibility:hit.visibility, category:hit.category, permalink:hit.permalink, published:hit.published,
-    page:r.status, imgs:(view.match(/<img /g) || []).length}};
+    page:r.status, imgs:(view.match(/<img /g) || []).length, probe: D.probe ? view.includes(D.probe) : null}};
 }}, D);
 """
     return pw.repl(body)[0]
@@ -509,11 +510,18 @@ def run(path: str, dry: bool) -> int:
         if res.get("state") != "navigated":
             keep_tab = True
             raise Stop(UNVERIFIED, f"저장 결과 불명({res.get('state')}) — 재시도 금지, 사람 확인")
-        v = verify(tid, it, n_figs)
+        probe = None
+        if edit_id:
+            import html as _h
+            m = re.search(r"<p[^>]*>([^<\[]{12,})", it["html"])
+            probe = _h.unescape(m.group(1)).strip()[:20] if m else None
+        v = verify(tid, it, n_figs, probe)
         log(f"  확인: {json.dumps(v, ensure_ascii=False)}")
         want = "RESERVED_PUBLIC" if it["at"] else "PUBLIC"
         ok = v.get("found") and v.get("visibility") == want and str(v.get("category", "")).endswith(it["cat"]) \
             and (it["at"] and str(v.get("published", "")).startswith(it["at"]) or (not it["at"] and (v.get("imgs") or 0) >= n_figs))
+        if ok and edit_id and probe and v.get("probe") is not True:
+            ok = False   # 고친 글인데 새 문장이 안 보임 = 저장 안 됨(캡챠 늦게 풀림 등)
         if not ok:
             raise Stop(UNVERIFIED, f"저장했지만 확인 실패 ({json.dumps(v, ensure_ascii=False)[:200]}) — 재시도 금지")
         clicked, keep_tab = False, False
