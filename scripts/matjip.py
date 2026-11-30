@@ -26,7 +26,13 @@
                          (대표님 11/22 「거기서 찍은 영상도 있으면 같이 올리려면」)
   assign <id> <update_id...>  collect 의 UNMATCHED(답장 없이 온 답) 를 내용 보고 그 방문 답으로 붙인다. 맛집 답이 아니면 assign none <update_id>
   rotate <id> <n> <deg>  n 번 사진이 누워 있으면 시계 방향 deg(90·180·270)로 돌려서 보내고 올린다(대표님 11/28 「회전돼있으면 알아서 돌려서」)
-  posted <id> <주소>     올린 뒤 표시 + 사진 원본·내보낸 사본 삭제(대표님 11/13 「업로드 끝나면 용량 정리, 백업 없이」)
+  posted <id> <주소> [--name 가게]
+                         올린 뒤 표시 + 내보낸 사본 삭제(대표님 11/13 「업로드 끝나면 용량 정리, 백업 없이」).
+                         즐겨찾기로 잡은 방문이면 그 사진들 즐겨찾기를 해제한다(대표님 11/30). --name 은 같은 가게 찾기용.
+  favs                   사진 앱 「즐겨찾기」 중 아직 안 다룬 카메라 사진 → 날짜별 방문 → 같은 곳(FAV_SAME_M 안)은 날짜가 달라도
+                         한 방문으로 묶는다(대표님 11/30 「과거에 갔던 곳들도 즐겨찾기에 추가해놨거든 … 서로 다른 날 갔더라도
+                         같은 곳이면 같은 글에」). id 는 fav-<첫날>. 이미 글이 있는 곳 근처면 SAME_PLACE 로 알린다.
+  merge <id> <id2...>    같은 가게로 확인된 방문들을 첫 id 하나로 합친다(날짜가 달라도 한 글).
 """
 from __future__ import annotations
 
@@ -157,16 +163,21 @@ VID_PAD_MIN = 15                    # 방문 사진 앞뒤 이만큼 안에 찍�
 
 def find_videos(con, v: dict) -> list[dict]:
     """방문(첫 사진~끝 사진 ± VID_PAD_MIN, 방문 좌표 GAP_M 안)에 찍힌 영상. 위치 없는 영상은 어디 건지 몰라 뺀다."""
-    t0 = dt.datetime.fromisoformat(v["t0"]).timestamp() - APPLE_EPOCH.timestamp() - VID_PAD_MIN * 60
-    t1 = dt.datetime.fromisoformat(v["t1"]).timestamp() - APPLE_EPOCH.timestamp() + VID_PAD_MIN * 60
     out = []
-    for u, cr, dur, la, lo in con.execute(
-            "select ZUUID, ZDATECREATED, ZDURATION, ZLATITUDE, ZLONGITUDE from ZASSET where ZTRASHEDSTATE=0 and ZHIDDEN=0 and ZKIND=1 "
-            "and ZDATECREATED >= ? and ZDATECREATED < ? order by ZDATECREATED", (t0, t1)):
-        if la is None or la < -90 or dist_m((la, lo), (v["lat"], v["lon"])) > GAP_M:
-            continue
-        out.append({"uuid": u, "t": apple(cr).strftime("%H:%M:%S"), "dur": round(dur or 0, 1)})
+    for w0, w1 in windows(v):                     # 날짜가 여러 날인 방문(즐겨찾기 묶음)은 그날그날 창만 본다
+        t0 = dt.datetime.fromisoformat(w0).timestamp() - APPLE_EPOCH.timestamp() - VID_PAD_MIN * 60
+        t1 = dt.datetime.fromisoformat(w1).timestamp() - APPLE_EPOCH.timestamp() + VID_PAD_MIN * 60
+        for u, cr, dur, la, lo in con.execute(
+                "select ZUUID, ZDATECREATED, ZDURATION, ZLATITUDE, ZLONGITUDE from ZASSET where ZTRASHEDSTATE=0 and ZHIDDEN=0 and ZKIND=1 "
+                "and ZDATECREATED >= ? and ZDATECREATED < ? order by ZDATECREATED", (t0, t1)):
+            if la is None or la < -90 or dist_m((la, lo), (v["lat"], v["lon"])) > GAP_M:
+                continue
+            out.append({"uuid": u, "t": apple(cr).strftime("%Y-%m-%d %H:%M:%S"), "dur": round(dur or 0, 1)})
     return out
+
+
+def windows(v: dict) -> list[tuple[str, str]]:
+    return [tuple(w) for w in v.get("windows") or [(v["t0"], v["t1"])]]
 
 
 def psi_tags(uuids: list[str]) -> dict[str, dict]:
@@ -235,7 +246,7 @@ def cmd_scan(a) -> int:
         # 동기화가 덜 된 채 지난 scan 이 만든 방문(아직 안 물어본 것)과 붙어 있으면 거기에 합친다
         host = None
         for v in st["visits"].values():
-            if v["status"] != "new" or "t0" not in v:
+            if v["status"] != "new" or "t0" not in v or v.get("src") == "fav":
                 continue
             t0, t1 = dt.datetime.fromisoformat(v["t0"]), dt.datetime.fromisoformat(v["t1"])
             near_t = (g[0]["t"] - t1).total_seconds() <= GAP_MIN * 60 and (t0 - g[-1]["t"]).total_seconds() <= GAP_MIN * 60
@@ -276,11 +287,167 @@ def cmd_scan(a) -> int:
     save_state(st)
     pending = [v for v in st["visits"].values() if v["status"] in ("new", "asked", "answered")]
     print(f"NEW={len(new)} PENDING={len(pending)} CHECKPOINT={st['checkpoint']}")
-    for v in pending:
+    print_visits(st, pending)
+    return 0
+
+
+def same_place(st: dict, v: dict) -> list[dict]:
+    """다른 날 같은 가게일 수 있는 방문(좌표 FAV_SAME_M 안, 건너뛴 것 제외). 가게 이름은 near 로 확인한 뒤 merge·기존 글 수정."""
+    return [o for o in st["visits"].values() if o["id"] != v["id"] and o["status"] != "skip" and "lat" in o
+            and dist_m((o["lat"], o["lon"]), (v["lat"], v["lon"])) <= FAV_SAME_M]
+
+
+def print_visits(st: dict, vs: list[dict]) -> None:
+    for v in vs:
         print(f"VISIT\t{v['id']}\t{v['status']}\t{v['from']}~{v['to']}\t{len(v['uuids'])}장\t"
               f"장소힌트={','.join(v['place_hint'][:3]) or '-'}\t분류={','.join(v['place_kind'][:3]) or '-'}\t"
-              f"주소={v['addr_hint'] or '-'}\t좌표={v['lat']},{v['lon']}\t장면={','.join(v['scenes'][:5])}\t영상={len(v.get('videos', []))}개\tSHEET={v['sheet']}")
+              f"주소={v['addr_hint'] or '-'}\t좌표={v['lat']},{v['lon']}\t장면={','.join(v['scenes'][:5])}\t영상={len(v.get('videos', []))}개\tSHEET={v['sheet']}"
+              + (f"\t날짜={','.join(v['days'])}\t즐겨찾기={len(v.get('fav_uuids', []))}장" if v.get("days") else ""))
+        for o in same_place(st, v):
+            print(f"SAME_PLACE\t{v['id']}\t→ {o['id']}\t{o['status']}\t{o.get('name', '')}\t{o.get('url', '')}\t{int(dist_m((o['lat'], o['lon']), (v['lat'], v['lon'])))}m")
+
+
+FAV_SAME_M = 60                     # 날짜가 달라도 이 안이면 같은 가게 후보(종각 골목은 가게가 붙어 있어 이름으로 꼭 확인)
+FAV_SINCE = "2026-11-30 20:00"      # 대표님이 맛집 사진에 즐겨찾기를 달기 시작한 때. 이전 즐겨찾기는 처음 favs 때 제외 목록으로
+FAV_MIN_PHOTOS = 3                  # 즐겨찾기가 이보다 적은 날은 그 방문의 다른 사진을 몇 장 곁들인다(확인판 뒤쪽 번호)
+
+
+def build_visit(vid: str, groups: list[list[dict]], favs: set[str], extra: list[dict], src: str) -> dict:
+    allp = sorted([x for g in groups for x in g], key=lambda x: x["t"])
+    tags = psi_tags([x["uuid"] for x in allp])
+    agg: dict[str, list] = {}
+    for t in tags.values():
+        for k, vals in t.items():
+            for val in vals:
+                agg.setdefault(k, [])
+                if val not in agg[k]:
+                    agg[k].append(val)
+    uuids = [x["uuid"] for x in allp] + [x["uuid"] for x in extra if x["uuid"] not in {y["uuid"] for y in allp}]
+    d = vdir(vid)
+    d.mkdir(parents=True, exist_ok=True)
+    sheet = make_sheet(uuids, d / "sheet.jpg")
+    v = {"id": vid, "status": "new", "src": src, "from": allp[0]["t"].strftime("%Y-%m-%d %H:%M"), "to": allp[-1]["t"].strftime("%H:%M"),
+         "t0": allp[0]["t"].isoformat(), "t1": allp[-1]["t"].isoformat(),
+         "windows": [(g[0]["t"].isoformat(), g[-1]["t"].isoformat()) for g in groups],
+         "days": sorted({g[0]["t"].strftime("%Y-%m-%d") for g in groups}),
+         "lat": round(sum(x["lat"] for x in allp) / len(allp), 6), "lon": round(sum(x["lon"] for x in allp) / len(allp), 6),
+         "uuids": uuids, "fav_uuids": [u for u in uuids if u in favs], "n_fav": len([u for u in uuids if u in favs]),
+         "place_hint": agg.get("1700", []), "place_kind": agg.get("1701", []),
+         "addr_hint": " ".join((agg.get("5", [])[:1] + agg.get("6", [])[:1] + agg.get("2", [])[:1])),
+         "scenes": agg.get("1500", [])[:8], "sheet": str(sheet) if sheet else None}
+    return v
+
+
+def cmd_favs(a) -> int:
+    st = load_state()
+    opened = sync_photos() if not a.no_sync else False
+    try:
+        con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
+        rows = con.execute("select ZUUID, ZDATECREATED, ZLATITUDE, ZLONGITUDE, ZFILENAME, ZKINDSUBTYPE, ZMODIFICATIONDATE from ZASSET "
+                           "where ZFAVORITE=1 and ZTRASHEDSTATE=0 and ZHIDDEN=0 and ZKIND=0 order by ZDATECREATED").fetchall()
+        if "fav_ignored" not in st:
+            # 처음 한 번: 11/30 저녁 전부터 즐겨찾기였던 사진(집·여행 사진 등)은 맛집 표시가 아니다 → 영구 제외
+            st["fav_ignored"] = [r[0] for r in rows if (r[6] or 0) < to_apple(FAV_SINCE)]
+        rows = [r[:6] for r in rows]
+        known = {u for v in st["visits"].values() for u in v["uuids"]} | set(st["fav_ignored"])
+        cams = []
+        for u, cr, la, lo, fn, sub in rows:
+            if u in known or sub == 10 or str(fn).lower().endswith(".png") or la is None or la < -90:
+                continue
+            cams.append({"uuid": u, "t": apple(cr), "lat": la, "lon": lo})
+        favs = {c["uuid"] for c in cams}
+        days: list[list[dict]] = []                 # 날짜별 방문(보통 scan 과 같은 기준)
+        for c in cams:
+            g = days[-1] if days else None
+            if g and (c["t"] - g[-1]["t"]).total_seconds() <= GAP_MIN * 60 and dist_m((c["lat"], c["lon"]), (g[0]["lat"], g[0]["lon"])) <= GAP_M:
+                g.append(c)
+            else:
+                days.append([c])
+        places: list[list[list[dict]]] = []          # 같은 곳은 날짜가 달라도 한 묶음
+        for g in days:
+            c = (sum(x["lat"] for x in g) / len(g), sum(x["lon"] for x in g) / len(g))
+            for p in places:
+                pc = (sum(x["lat"] for gg in p for x in gg) / sum(len(gg) for gg in p), sum(x["lon"] for gg in p for x in gg) / sum(len(gg) for gg in p))
+                if dist_m(c, pc) <= FAV_SAME_M:
+                    p.append(g)
+                    break
+            else:
+                places.append([g])
+        new = []
+        for p in places:
+            extra = []
+            for g in p:
+                if len(g) >= FAV_MIN_PHOTOS:
+                    continue
+                w0 = g[0]["t"].timestamp() - APPLE_EPOCH.timestamp() - GAP_MIN * 60
+                w1 = g[-1]["t"].timestamp() - APPLE_EPOCH.timestamp() + GAP_MIN * 60
+                for u, cr, la, lo, fn, sub in con.execute(
+                        "select ZUUID, ZDATECREATED, ZLATITUDE, ZLONGITUDE, ZFILENAME, ZKINDSUBTYPE from ZASSET where ZTRASHEDSTATE=0 and ZHIDDEN=0 "
+                        "and ZKIND=0 and ZDATECREATED >= ? and ZDATECREATED < ? order by ZDATECREATED", (w0, w1)):
+                    if u in favs or u in known or sub == 10 or str(fn).lower().endswith(".png") or la is None or la < -90:
+                        continue
+                    if dist_m((la, lo), (g[0]["lat"], g[0]["lon"])) <= GAP_M and len([e for e in extra if e["day"] == g[0]["t"].date()]) < 6:
+                        extra.append({"uuid": u, "t": apple(cr), "day": g[0]["t"].date()})
+            vid = "fav-" + p[0][0]["t"].strftime("%Y%m%d")
+            while vid in st["visits"]:
+                vid += "b"
+            v = build_visit(vid, sorted(p, key=lambda g: g[0]["t"]), favs, extra, "fav")
+            v["videos"] = find_videos(con, v)
+            st["visits"][vid] = v
+            new.append(v)
+    finally:
+        if opened:
+            quit_photos()
+    save_state(st)
+    pend = [v for v in st["visits"].values() if v.get("src") == "fav" and v["status"] in ("new", "asked", "answered")]
+    print(f"FAV_NEW={len(new)} FAV_PENDING={len(pend)}")
+    print_visits(st, new)
     return 0
+
+
+def cmd_merge(a) -> int:
+    st = load_state()
+    v = st["visits"][a.id]
+    for oid in a.others:
+        o = st["visits"].pop(oid)
+        if o["status"] == "posted":
+            raise SystemExit(f"{oid} 는 이미 올린 글({o.get('url')}) — 합치지 말고 그 글을 고친다(edit_id)")
+        for w in windows(o):
+            v.setdefault("windows", [list(x) for x in windows(v)]).append(list(w))
+        v["uuids"] += [u for u in o["uuids"] if u not in v["uuids"]]
+        v["fav_uuids"] = v.get("fav_uuids", []) + [u for u in o.get("fav_uuids", []) if u not in v.get("fav_uuids", [])]
+        v["days"] = sorted(set(v.get("days") or [v["from"][:10]]) | set(o.get("days") or [o["from"][:10]]))
+        v["videos"] = v.get("videos", []) + o.get("videos", [])
+        v["asks"] = v.get("asks", []) + o.get("asks", [])
+        v["answers"] = v.get("answers", []) + o.get("answers", [])
+        if o["status"] in ("asked", "answered") and v["status"] == "new":
+            v["status"] = o["status"]
+        shutil.rmtree(vdir(oid), ignore_errors=True)
+    v["windows"] = sorted(v["windows"])
+    v["t0"], v["t1"] = v["windows"][0][0], v["windows"][-1][1]
+    v["from"] = dt.datetime.fromisoformat(v["t0"]).strftime("%Y-%m-%d %H:%M")
+    v.pop("rot", None)                                # 번호가 바뀌니 회전은 확인판 보고 다시
+    v["sheet"] = str(make_sheet(v["uuids"], vdir(a.id) / "sheet.jpg") or "")
+    save_state(st)
+    print(f"MERGED {a.id} ← {' '.join(a.others)} · {len(v['uuids'])}장 · 날짜 {','.join(v['days'])} · SHEET={v['sheet']}")
+    return 0
+
+
+def set_favorite(uuids: list[str], on: bool) -> int:
+    """사진 앱 즐겨찾기 켜고 끄기(보관함 원본은 그대로 — 표시만 바뀌고 iCloud 로 폰에도 맞춰진다)."""
+    if not uuids:
+        return 0
+    was = photos_running()
+    ids = ", ".join(f'media item id "{u}/L0/001"' for u in uuids)
+    r = subprocess.run(["osascript", "-e", f'tell application "Photos"\nrepeat with m in {{{ids}}}\nset favorite of m to {"true" if on else "false"}\nend repeat\nend tell'],
+                       capture_output=True, text=True, timeout=180)
+    if r.returncode != 0:
+        print(f"⚠ 즐겨찾기 바꾸기 실패: {r.stderr.strip()[:200]}")
+        return 0
+    if not was:
+        time.sleep(20)                                # iCloud 로 올라갈 틈
+        quit_photos()
+    return len(uuids)
 
 
 def make_sheet(uuids: list[str], out: Path) -> Path | None:
@@ -324,7 +491,8 @@ def cmd_ask(a) -> int:
     if files:
         sent = tg.media_group([strip_to_jpeg_bytes(f, 1024, r) for f, r in files])
         photo_ids = [x.get("message_id") for x in (sent or []) if isinstance(x, dict) and x.get("message_id")]
-    head = f"{Q_MARK} 맛집 후기 질문 · {v['from']}\n(이 메시지를 길게 눌러 「답장」으로 편하게 써 주세요. 여러 번 나눠 보내셔도 돼요)\n\n"
+    when = v["from"] if len(v.get("days") or []) < 2 else f"{v['days'][0]} 외 {len(v['days']) - 1}번(같은 곳)"
+    head = f"{Q_MARK} 맛집 후기 질문 · {when}\n(이 메시지를 길게 눌러 「답장」으로 편하게 써 주세요. 여러 번 나눠 보내셔도 돼요)\n\n"
     m = tg.send(head + q)
     v.setdefault("asks", []).append({"msg_id": m["message_id"], "photo_ids": photo_ids, "at": now_kst().strftime("%Y-%m-%d %H:%M:%S"), "date": m["date"]})
     v["status"] = "asked"
@@ -721,7 +889,14 @@ def cmd_posted(a) -> int:
     st = load_state()
     v = st["visits"][a.id]
     v["status"], v["url"] = "posted", a.url
+    if a.name:
+        v["name"] = a.name
     v.pop("images", None)
+    if v.get("fav_uuids") and not v.get("unfaved"):
+        n = set_favorite(v["fav_uuids"], False)       # 대표님 11/30 「올리고나면 올린 글들은 즐겨찾기 해제」
+        if n:
+            v["unfaved"] = True
+            print(f"즐겨찾기 해제 {n}장")
     shutil.rmtree(vdir(a.id), ignore_errors=True)       # 올렸으면 사본은 필요 없다(백업 없이)
     save_state(st)
     print(f"POSTED {a.id} {a.url}")
@@ -739,7 +914,9 @@ def main() -> int:
     s = sub.add_parser("rotate"); s.add_argument("id"); s.add_argument("n", type=int); s.add_argument("deg", type=int, help="시계 방향 90·180·270"); s.set_defaults(f=cmd_rotate)
     s = sub.add_parser("collect"); s.add_argument("--wait", type=float, default=0); s.set_defaults(f=cmd_collect)
     s = sub.add_parser("export"); s.add_argument("id"); s.add_argument("nums", type=int, nargs="+"); s.set_defaults(f=cmd_export)
-    s = sub.add_parser("posted"); s.add_argument("id"); s.add_argument("url"); s.set_defaults(f=cmd_posted)
+    s = sub.add_parser("posted"); s.add_argument("id"); s.add_argument("url"); s.add_argument("--name"); s.set_defaults(f=cmd_posted)
+    s = sub.add_parser("favs"); s.add_argument("--no-sync", action="store_true"); s.set_defaults(f=cmd_favs)
+    s = sub.add_parser("merge"); s.add_argument("id"); s.add_argument("others", nargs="+"); s.set_defaults(f=cmd_merge)
     s = sub.add_parser("near"); s.add_argument("id"); s.add_argument("kws", nargs="*"); s.set_defaults(f=cmd_near)
     s = sub.add_parser("clip"); s.add_argument("id"); s.add_argument("n", type=int, nargs="?"); s.add_argument("--start", type=float, default=0.0)
     s.add_argument("--len", type=float); s.add_argument("--width", type=int, default=480); s.set_defaults(f=cmd_clip)
