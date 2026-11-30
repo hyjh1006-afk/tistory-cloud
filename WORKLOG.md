@@ -494,6 +494,7 @@
   11/22~11/28 글(맨 위 상자)은 그대로 둔다. 맨 위 상자 일괄 스크립트 `add_disclosure.py` 는 지웠다(필요하면 git 기록에).
 
 ## 2026-11-30
+- [맛집 말투] 대표님 「쌀국수집 글은 갑자기 왜 반말로」 — 다른 맛집 글은 「~다」체인데 /273 만 「~어/~야」 해체로 나갔다. 원인: SKILL 3번이 「1인칭 반말」이라 둘 다 맞는 말이었고, 그 회차는 대표님 답 말투를 따라 해체로 씀. SKILL·메모리에 「문장 끝은 「~다」체, 해체 금지」로 박고 /273 은 `edit_id` 로 문장 끝만 바꿔 다시 저장(사진·지도·쿠팡 링크 유지, 고지 그림만 새로 올림).
 - [탭 남음] 맛집 루틴 00시 회차: 로그인 풀림 → 카카오 재로그인은 성공했는데 `www.tistory.com/auth/login?redirectUrl=…manage/posts/` 탭이 「작업 탭 닫음」 뒤에도 남았다(루틴이 손으로 닫음). 작업 탭은 그대로라 재로그인 도중 새 탭이 하나 더 생기는 것으로 보인다 → `remember_tabs()`(시작 때 탭 목록) + `close_stray_login_tabs()`(끝날 때 새로 생긴 tistory/kakao 로그인 탭만 닫음)를 `publish_waiting`·`matjip_post` 에 넣음. 시험: 새 탭 1 → 0.
 - [확인] /273 쌀국수 — 고지 그림이 마지막 그림, 맨 위 상자 없음, og:description 이 본문 첫 문장으로 시작(대표님 11/28 바람대로).
 - [여시 재로그인] 11/30 루틴: 카페 로그인 풀림 → 간편로그인 계정 클릭 직후 `p.goto(카페)` 가 카페로 돌아오는 중인 이동과 겹쳐 NavigationReadinessTimeoutError(30초) → CHK 못 찍고 rc 1(2회). 계정 클릭 뒤 `waitForURL(/subdued20club/, 30초)` 로 돌아오기를 기다리고, 그래도 안 왔을 때만 `goto(…, {timeout:60000, waitUntil:'domcontentloaded'})` 를 try 로. 로그인된 상태 확인 모드(`YEOSI_CHECK_TITLE`)는 통과 — 풀린 상태 경로는 다음 풀림 때 실측.
