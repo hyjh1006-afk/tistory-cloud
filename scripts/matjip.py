@@ -654,6 +654,13 @@ def strip_to_jpeg_bytes(src: str, max_px: int, rot: int = 0) -> bytes:
 def cmd_export(a) -> int:
     st = load_state()
     v = st["visits"][a.id]
+    # 방향 관문(대표님 12/01 「돌아가 있는 사진은 알아서 회전해서 올린다며 … 내가 이런 거까지 신경 써야 되니?」 — /275 에 누운 사진 2장이 그대로 나갔다):
+    # 사진마다 눈으로 본 결과를 rotate 로 적어야(바로 서 있으면 0) 내보낸다. 위에서 내려 찍은 세로 사진이 특히 잘 눕는다.
+    unchecked = [n for n in a.nums if str(n) not in v.get("rot", {})]
+    if unchecked:
+        print(f"✗ 방향 확인 안 한 사진: {unchecked} — 한 장씩 보고 `matjip.sh rotate {a.id} <번호> <0|90|180|270>` 로 적은 뒤 다시 export"
+              " (바로 서 있으면 0. 기준: 식탁 가장자리·그릇의 가까운 테두리가 아래, 글자·수저가 바로, 같은 방문의 다른 사진과 배치가 맞는가)")
+        return 1
     out = vdir(a.id) / "img"
     raw = vdir(a.id) / "raw"
     shutil.rmtree(raw, ignore_errors=True)
@@ -926,7 +933,7 @@ def main() -> int:
     s = sub.add_parser("skip"); s.add_argument("id"); s.add_argument("why", nargs="*"); s.set_defaults(f=cmd_skip)
     s = sub.add_parser("ask"); s.add_argument("id"); s.add_argument("questions"); s.add_argument("--photos"); s.set_defaults(f=cmd_ask)
     s = sub.add_parser("assign"); s.add_argument("id", help="방문 id, 맛집 답이 아니면 none"); s.add_argument("uids", type=int, nargs="+"); s.set_defaults(f=cmd_assign)
-    s = sub.add_parser("rotate"); s.add_argument("id"); s.add_argument("n", type=int); s.add_argument("deg", type=int, help="시계 방향 90·180·270"); s.set_defaults(f=cmd_rotate)
+    s = sub.add_parser("rotate"); s.add_argument("id"); s.add_argument("n", type=int); s.add_argument("deg", type=int, help="시계 방향 0(바로 서 있음 — 확인했다는 표시)·90·180·270"); s.set_defaults(f=cmd_rotate)
     s = sub.add_parser("collect"); s.add_argument("--wait", type=float, default=0); s.set_defaults(f=cmd_collect)
     s = sub.add_parser("export"); s.add_argument("id"); s.add_argument("nums", type=int, nargs="+"); s.set_defaults(f=cmd_export)
     s = sub.add_parser("posted"); s.add_argument("id"); s.add_argument("url"); s.add_argument("--name"); s.set_defaults(f=cmd_posted)
