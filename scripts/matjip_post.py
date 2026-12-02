@@ -501,7 +501,7 @@ def run(path: str, dry: bool) -> int:
         if res.get("state") == "captcha":
             keep_tab = True
             lock.touch()
-            rc = pw.chacap_relay(tid, it["title"])
+            rc = pw.chacap_relay(tid, it["title"], "맛집")
             lock.touch()
             if rc != 0:
                 raise Stop(CAPTCHA, f"CAPTCHA — 중계 rc={rc}, 편집기 탭 그대로 둠: {it['title']}")

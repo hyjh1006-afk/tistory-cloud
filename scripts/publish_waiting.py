@@ -716,11 +716,12 @@ return {{state, pre, last}};
     return repl(body, timeout=170)
 
 
-def chacap_relay(tid: str, title: str) -> int:
-    """scripts/chacap.py relay — 0 이면 대표님 답으로 캡챠 통과. 실패해도 예외 없이 rc 만 돌려준다."""
+def chacap_relay(tid: str, title: str, kind: str = "괴담") -> int:
+    """scripts/chacap.py relay — 0 이면 대표님 답으로 캡챠 통과. 실패해도 예외 없이 rc 만 돌려준다.
+    kind 는 텔레그램 캡챠 메시지 머리의 글 종류(괴담·맛집 …) — 12/02 맛집 글이 「괴담」으로 표시돼 고침."""
     log("  ⏸ CAPTCHA — CHACAP 으로 대표님 텔레그램에 중계")
     try:
-        p = subprocess.run([str(ROOT / "scripts" / "chacap.sh"), "relay", "--tid", tid, "--label", f"괴담 「{title[:30]}」"],
+        p = subprocess.run([str(ROOT / "scripts" / "chacap.sh"), "relay", "--tid", tid, "--label", f"{kind} 「{title[:30]}」"],
                            capture_output=True, text=True, timeout=25 * 60)
     except subprocess.TimeoutExpired:
         log("  · CHACAP 시간 초과")

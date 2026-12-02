@@ -517,3 +517,4 @@
 - [보관함 함정] Vault 항목은 도메인으로 맞춘다. 기존 「티스토리」 항목(www.tistory.com)은 "Sign in with Kakao" 기록일 뿐 비밀번호가 없어 accounts.kakao.com 에서 안 잡힌다 → 에이전트 `LOGIN_FAIL: 항목 없음`(실측 2회). 카카오 비밀번호는 **accounts.kakao.com 주소로** 따로 저장해야 한다. Vault 창 `chrome-extension://clcdgiameigmljcbkkcbjiljinmfkncl/popup.html#/popup/vault`(Add item › Login). 설정: 자동 채움·자동 제출 켬, AI 접근 While unlocked, 1주 무사용 자동 잠금, 30일 비밀번호 재확인.
 - [맛집 12/02 재발행] 대표님 수동 로그인 뒤 `matjip_post.sh` 로 미락치킨 /278 · 갓포우오 /279 공개(캡챠는 CHACAP 중계로 통과), `posted` 처리(즐겨찾기 해제 2+6장).
 - [보관함 로그인 실측 성공] 대표님이 Vault 에 카카오(accounts.kakao.com) 저장 → 티스토리·카카오 로그아웃 상태를 만들어 `vault_login()` 시험. 1차 실패: 에이전트가 카카오 「간편로그인」 계정 선택 화면에서 비밀번호 칸이 없다고 멈춤 → 지시문에 「저장된 계정(이메일 항목)을 눌러 비밀번호 화면으로」 추가. 2차 `LOGIN_OK`, /manage/posts/ 로그인 상태를 직접 확인, 남은 탭 0.
+- [캡챠 표시] 맛집 글 캡챠가 텔레그램에 「괴담 「…」」으로 갔다(라벨이 publish_waiting.chacap_relay 에 고정) → `kind` 인자 추가, matjip_post 는 「맛집」을 넘긴다. 괴담은 기본값 그대로. 연재(cedar_post.sh)는 원래 「연재 <편>」.
