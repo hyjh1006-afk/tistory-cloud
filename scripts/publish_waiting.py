@@ -139,8 +139,36 @@ return {{ok:false, why:'6단계 안에 못 돌아옴', href:P.url()}};
     return res
 
 
+VAULT_PROMPT = (
+    "티스토리(카카오 계정) 로그인을 복구해줘. https://www.tistory.com/auth/login 을 열고 「카카오계정으로 로그인」을 눌러. "
+    "카카오 로그인 화면에서는 Aside 비밀번호 보관함(Vault)에 저장된 accounts.kakao.com 계정으로만 로그인해 — "
+    "보관함의 로그인 기능(자동 채움)만 쓰고, 비밀번호를 직접 타이핑하거나 누구에게 묻지 마. "
+    "「간편로그인 정보 저장」은 체크해. 보관함에 저장된 계정이 없거나, 2단계 인증·캡챠·QR·휴대폰 확인이 나오면 그 자리에서 멈춰. "
+    "「삭제」「다른 계정」「로그아웃」「새로운 계정」은 절대 누르지 마. "
+    "끝나면 https://tester188.tistory.com/manage/posts/ 이 로그인된 채 열리는지 확인하고, "
+    "마지막 줄에 LOGIN_OK 또는 LOGIN_FAIL:<이유> 한 줄만 써. 연 탭은 닫아."
+)
+
+
+def vault_login() -> dict:
+    """카카오가 비밀번호를 다시 물을 때(약 7일마다 — 11/25·12/02 실측) Aside 에이전트가 Aside 보관함 자동 채움으로 로그인.
+    비밀번호는 대표님이 Aside 설정 > 비밀번호(Vault)에 직접 저장한다 — 이 스크립트와 Claude 는 값을 보지도 넣지도 않는다.
+    보관함에 없으면 LOGIN_FAIL 로 끝나고 기존처럼 텔레그램 알림. Aside 크레딧을 쓰므로 비밀번호 요구 때만 부른다."""
+    if os.environ.get("TISTORY_NO_VAULT"):
+        return {"ok": False, "why": "vault 끔(TISTORY_NO_VAULT)"}
+    try:
+        p = subprocess.run([ASIDE, "exec", "--effort", "low", VAULT_PROMPT], cwd="/tmp",
+                           capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "why": "vault 로그인 시간 초과"}
+    out = re.sub(r"\x1b\[[0-9;]*m", "", (p.stdout or "") + (p.stderr or "")).strip()
+    tail = [ln.strip() for ln in out.splitlines() if "LOGIN_" in ln]
+    last = tail[-1] if tail else out[-160:]
+    return {"ok": bool(tail) and "LOGIN_OK" in last and "LOGIN_FAIL" not in last, "why": last[:200]}
+
+
 def ensure_login(tid: str, check):
-    """check() 가 login:false 면 카카오 간편로그인을 한 번 해 보고 다시 check(). 그래도 아니면 Stop(LOGIN)."""
+    """check() 가 login:false 면 카카오 간편로그인 → (비밀번호 요구면) Aside 보관함 로그인 → 다시 check(). 그래도 아니면 Stop(LOGIN)."""
     r = check()
     if r.get("login") or r.get("error"):
         return r
@@ -152,7 +180,16 @@ def ensure_login(tid: str, check):
         if r.get("login"):
             log("  ✓ 다시 로그인됨 — 이어서 진행")
             return r
-    why = "카카오가 비밀번호를 다시 물어봄" if rl.get("why") == "password" else (rl.get("why") or "재확인 실패")
+    if rl.get("why") == "password":
+        log("  · 카카오가 비밀번호 요구 → Aside 보관함 자동 채움으로 로그인 시도")
+        vl = vault_login()
+        log(f"  · 보관함 로그인: {json.dumps(vl, ensure_ascii=False)[:240]}")
+        if vl.get("ok"):
+            r = check()
+            if r.get("login"):
+                log("  ✓ 보관함으로 다시 로그인됨 — 이어서 진행")
+                return r
+    why = "카카오가 비밀번호를 다시 물어봄(Aside 보관함 로그인도 실패)" if rl.get("why") == "password" else (rl.get("why") or "재확인 실패")
     raise Stop(LOGIN, f"로그인 풀림 — 카카오 간편로그인 실패: {why}")
 
 
@@ -168,7 +205,7 @@ def alert_owner(text: str) -> None:
 
 
 def login_alert(where: str, msg: str) -> None:
-    alert_owner(f"🔑 티스토리 {where}: {msg}. Aside 에서 티스토리(카카오) 로그인 한 번 부탁드려요 — 남은 글은 다음 회차가 이어서 올려요.")
+    alert_owner(f"🔑 티스토리 {where}: {msg}. Aside 에서 티스토리(카카오) 로그인 한 번 부탁드려요 — 남은 글은 다음 회차가 이어서 올려요. (Aside 설정 › 비밀번호에 카카오 계정을 저장해 두시면 다음부턴 루틴이 알아서 로그인해요)")
 
 
 # ── Aside ────────────────────────────────────────────────────────────────

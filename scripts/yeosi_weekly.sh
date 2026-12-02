@@ -64,6 +64,15 @@ try { await closeTab(p); } catch (e) {}
 " 2>&1 | grep '^CHK=' | sed 's/^CHK=//')"
 echo "  확인: ${CHK:-응답 없음}"
 case "$CHK" in
+  *'"login":false'*'"loginTried":"password"'*)
+    if [ -z "${YEOSI_VAULT_TRIED:-}" ]; then
+      # 카카오가 비밀번호를 다시 물음(약 7일마다) → Aside 보관함 자동 채움으로 카카오 로그인 뒤 처음부터 한 번 더 (publish_waiting.vault_login)
+      echo "  · 카카오 비밀번호 요구 → Aside 보관함 로그인 시도"
+      VL="$(python3 -c 'import sys,json;sys.path[:0]=["scripts","."];import publish_waiting as pw;print(json.dumps(pw.vault_login(),ensure_ascii=False))' 2>&1 | tail -1)"
+      echo "  · 보관함 로그인: $VL"
+      case "$VL" in *'"ok": true'*) YEOSI_VAULT_TRIED=1 exec "$0" "$@";; esac
+    fi
+    echo "✗ 카페 로그인이 안 됩니다(카카오가 비밀번호 요구, Aside 보관함 로그인도 실패) — 대표님께"; exit 4;;
   *'"login":false'*) echo "✗ 카페 로그인이 안 됩니다(카카오 간편로그인 시도: $(printf '%s' "$CHK" | grep -o '"loginTried":"[a-z]*"')) — 비밀번호가 필요하면 대표님께"; exit 4;;
   *'"login":true'*) ;;
   *) echo "✗ Aside 로 카페 상태를 못 읽었습니다"; exit 1;;
