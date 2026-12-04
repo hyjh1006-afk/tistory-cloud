@@ -56,6 +56,8 @@ import tg_inbox  # noqa: E402
 LIB = Path.home() / "Pictures/Photos Library.photoslibrary"
 DB = LIB / "database/Photos.sqlite"
 PSI = LIB / "database/search/psi.sqlite"
+LEO = LIB / "database/search/leo.sqlite"       # macOS 27 부터 psi.sqlite 대신 이것(2026-12-04 실측 — psi 가 사라져 장소 힌트가 비었었다)
+LEO_CAT = {2220: "1700", 2230: "1701", 4000: "1500", 2120: "6", 2090: "5"}   # leo 분류 → 옛 psi 키
 DATA = Path.home() / ".local/share/oddo-matjip"
 STATE = DATA / "state.json"
 START = "2026-11-16 00:00"          # 「이번주거부터」
@@ -180,9 +182,37 @@ def windows(v: dict) -> list[tuple[str, str]]:
     return [tuple(w) for w in v.get("windows") or [(v["t0"], v["t1"])]]
 
 
+def leo_tags(uuids: list[str]) -> dict[str, dict]:
+    """psi_tags 와 같은 모양을 leo.sqlite(items.lexeme_ids = int32 배열 → lexicon)에서. 도로명(2)은 leo 에 없다."""
+    import struct
+    out: dict[str, dict] = {}
+    try:
+        s = sqlite3.connect(f"file:{str(LEO).replace(' ', '%20')}?mode=ro", uri=True)
+        lex = {}
+        for lid, cat, c in s.execute(f"select lexeme_id, category, content from lexicon where type=1 and category in ({','.join(map(str, LEO_CAT))})"):
+            lex.setdefault(lid, (LEO_CAT[cat], c))
+        want = list(uuids)
+        for i in range(0, len(want), 500):
+            part = want[i:i + 500]
+            for ident, blob in s.execute(f"select identifier, lexeme_ids from items where identifier in ({','.join('?' * len(part))})", part):
+                if not blob:
+                    continue
+                d = out.setdefault(ident, {})
+                for lid in struct.unpack(f"<{len(blob) // 4}i", blob):
+                    if lid in lex:
+                        k, c = lex[lid]
+                        if c and c not in d.setdefault(k, []):
+                            d[k].append(c)
+    except sqlite3.Error:
+        pass
+    return out
+
+
 def psi_tags(uuids: list[str]) -> dict[str, dict]:
     """사진 앱 검색 색인에서 장소 이름(1700)·장소 분류(1701)·도로명(2)·동(6)·시(5). 새 사진은 색인이 늦을 수 있다."""
     import struct
+    if not PSI.exists() and LEO.exists():
+        return leo_tags(uuids)
     out: dict[str, dict] = {}
     try:
         s = sqlite3.connect(f"file:{PSI}?mode=ro", uri=True)
@@ -246,7 +276,7 @@ def cmd_scan(a) -> int:
         # 동기화가 덜 된 채 지난 scan 이 만든 방문(아직 안 물어본 것)과 붙어 있으면 거기에 합친다
         host = None
         for v in st["visits"].values():
-            if v["status"] != "new" or "t0" not in v or v.get("src") == "fav":
+            if v["status"] != "new" or "t0" not in v or v.get("src") in ("fav", "wine"):
                 continue
             t0, t1 = dt.datetime.fromisoformat(v["t0"]), dt.datetime.fromisoformat(v["t1"])
             near_t = (g[0]["t"] - t1).total_seconds() <= GAP_MIN * 60 and (t0 - g[-1]["t"]).total_seconds() <= GAP_MIN * 60
