@@ -1,39 +1,39 @@
 {
-  "updated_at": "2026-11-30 19:00",
+  "updated_at": "2026-12-07 19:10",
   "note": "앱인토스 콘솔은 공개 API가 없어 점검 작업이 콘솔을 읽어 이 파일을 갱신한다(2026-08-30부터 주 1회 월요일). 수익은 콘솔이 알려주는 예상값이며 정산 확정 금액이 아니다. total_users는 누적이 아니라 콘솔 홈 대시보드의 최근 30일 롤링 창 수치다(날짜 범위가 매일 하루씩 밀린다).",
   "released": 24,
   "total_apps": 25,
-  "total_users": 1092,
-  "users_delta": 67,
+  "total_users": 1918,
+  "users_delta": 826,
   "open_inquiries": 0,
-  "impressions": 1300,
-  "estimated_revenue_krw": 8677,
-  "settled_revenue_krw": 3903,
+  "impressions": 1473,
+  "estimated_revenue_krw": 11045,
+  "settled_revenue_krw": 5301,
   "commission_rate": "9월분·10월분 모두 수수료 0원(정산 요약 commission 0). commissionInfo appliedRate 는 0.15로 표기되나 실제 적용 안 됨",
   "apps": [
     {
       "name": "HIM엔터테인먼트",
       "type": "보상형·전면형",
-      "users": 764,
-      "users_delta": 27,
-      "impressions": 756,
-      "cpm_krw": 4528,
-      "revenue_krw": 3423
+      "users": 1092,
+      "users_delta": 328,
+      "impressions": 866,
+      "cpm_krw": 4885,
+      "revenue_krw": 4230
     },
     {
       "name": "월요일 파쇄소",
       "type": "보상형",
-      "users": 29,
-      "users_delta": 1,
-      "impressions": 187,
-      "cpm_krw": 14096,
-      "revenue_krw": 2636
+      "users": 450,
+      "users_delta": 421,
+      "impressions": 193,
+      "cpm_krw": 13938,
+      "revenue_krw": 2690
     },
     {
       "name": "맛있는 키보드",
       "type": "보상형",
-      "users": 19,
-      "users_delta": 1,
+      "users": 15,
+      "users_delta": -4,
       "impressions": 130,
       "cpm_krw": 7354,
       "revenue_krw": 956
@@ -41,35 +41,35 @@
     {
       "name": "마법컴팩트",
       "type": "보상형·전면형",
-      "users": 87,
-      "users_delta": 1,
-      "impressions": 43,
-      "cpm_krw": 15558,
-      "revenue_krw": 669
+      "users": 81,
+      "users_delta": -6,
+      "impressions": 47,
+      "cpm_krw": 14468,
+      "revenue_krw": 680
     },
     {
       "name": "제4생활관",
       "type": "전면형·보상형",
-      "users": 44,
-      "users_delta": 2,
-      "impressions": 33,
-      "cpm_krw": 6545,
-      "revenue_krw": 216
+      "users": 51,
+      "users_delta": 7,
+      "impressions": 36,
+      "cpm_krw": 6583,
+      "revenue_krw": 237
     },
     {
       "name": "달의 뒷면",
       "type": "전면형·배너",
-      "users": 2,
-      "users_delta": -1,
-      "impressions": 17,
-      "cpm_krw": 12471,
-      "revenue_krw": 212
+      "users": 15,
+      "users_delta": 13,
+      "impressions": 40,
+      "cpm_krw": 23800,
+      "revenue_krw": 952
     },
     {
       "name": "클럽오또",
       "type": "보상형",
-      "users": 30,
-      "users_delta": 14,
+      "users": 26,
+      "users_delta": -4,
       "impressions": 2,
       "cpm_krw": 67500,
       "revenue_krw": 135
@@ -77,8 +77,8 @@
     {
       "name": "HIM엔터 사옥",
       "type": "—",
-      "users": 50,
-      "users_delta": 21,
+      "users": 49,
+      "users_delta": -1,
       "impressions": 4,
       "cpm_krw": 28000,
       "revenue_krw": 112
@@ -86,17 +86,17 @@
     {
       "name": "세탁기 넣어도 돼?",
       "type": "전면형·배너",
-      "users": 6,
+      "users": 8,
       "users_delta": 2,
-      "impressions": 21,
-      "cpm_krw": 4143,
-      "revenue_krw": 87
+      "impressions": 32,
+      "cpm_krw": 25531,
+      "revenue_krw": 817
     },
     {
       "name": "빈 페이지",
       "type": "전면형",
-      "users": 5,
-      "users_delta": 0,
+      "users": 17,
+      "users_delta": 12,
       "impressions": 6,
       "cpm_krw": 8333,
       "revenue_krw": 50
@@ -104,8 +104,8 @@
     {
       "name": "길가 식물 수집",
       "type": "보상형",
-      "users": 40,
-      "users_delta": 1,
+      "users": 37,
+      "users_delta": -3,
       "impressions": 4,
       "cpm_krw": 11750,
       "revenue_krw": 47
@@ -113,8 +113,8 @@
     {
       "name": "여보세요",
       "type": "전면형",
-      "users": 2,
-      "users_delta": 0,
+      "users": 1,
+      "users_delta": -1,
       "impressions": 7,
       "cpm_krw": 3571,
       "revenue_krw": 25
@@ -132,7 +132,7 @@
       "name": "오늘 뭐 입지?",
       "type": "전면형",
       "users": 2,
-      "users_delta": -1,
+      "users_delta": 0,
       "impressions": 6,
       "cpm_krw": 3333,
       "revenue_krw": 20
@@ -149,8 +149,8 @@
     {
       "name": "탐조 수첩",
       "type": "보상형",
-      "users": 2,
-      "users_delta": 0,
+      "users": 14,
+      "users_delta": 12,
       "impressions": 3,
       "cpm_krw": 5000,
       "revenue_krw": 15
@@ -167,8 +167,8 @@
     {
       "name": "안 마셔도 돼",
       "type": "보상형·배너",
-      "users": 1,
-      "users_delta": 0,
+      "users": 2,
+      "users_delta": 1,
       "impressions": 26,
       "cpm_krw": 423,
       "revenue_krw": 11
@@ -176,8 +176,8 @@
     {
       "name": "ADHD야 나가자",
       "type": "전면형",
-      "users": 2,
-      "users_delta": -1,
+      "users": 0,
+      "users_delta": -2,
       "impressions": 2,
       "cpm_krw": 2000,
       "revenue_krw": 4
@@ -185,8 +185,8 @@
     {
       "name": "오늘 얼마 벌었어?",
       "type": "전면형",
-      "users": 0,
-      "users_delta": 0,
+      "users": 1,
+      "users_delta": 1,
       "impressions": 2,
       "cpm_krw": 2000,
       "revenue_krw": 4
@@ -194,8 +194,8 @@
     {
       "name": "빙고빙수",
       "type": "보상형",
-      "users": 2,
-      "users_delta": 0,
+      "users": 16,
+      "users_delta": 14,
       "impressions": 1,
       "cpm_krw": 0,
       "revenue_krw": 0
@@ -203,8 +203,8 @@
     {
       "name": "오늘 버려도 돼?",
       "type": "전면형·배너",
-      "users": 2,
-      "users_delta": 0,
+      "users": 12,
+      "users_delta": 10,
       "impressions": 3,
       "cpm_krw": 0,
       "revenue_krw": 0
@@ -212,8 +212,8 @@
     {
       "name": "한 단어만 써도 돼",
       "type": "전면형",
-      "users": 1,
-      "users_delta": 0,
+      "users": 10,
+      "users_delta": 9,
       "impressions": 0,
       "cpm_krw": 0,
       "revenue_krw": 0
@@ -221,36 +221,37 @@
     {
       "name": "머지빌리지",
       "type": "—",
-      "users": 0,
-      "users_delta": 0,
-      "impressions": 0,
-      "cpm_krw": 0,
-      "revenue_krw": 0
+      "users": 17,
+      "users_delta": 17,
+      "impressions": 16,
+      "cpm_krw": 375,
+      "revenue_krw": 6
     }
   ],
   "pending_review": [],
-  "pending_review_note": "11/30(월) 회차. OPEN 24개 전부 최신 승인 번들이 라이브. 검토 중 0 · 반려 0 · 출시 클릭 0. 11/26부터 토스는 손 놓음(대표님) — 기록만 유지.",
+  "pending_review_note": "12/07(월) 회차. OPEN 24개 전부 최신 승인 번들이 라이브(sweep.py). 마법컴팩트 20261205-19 라이브 · 앱 정보 검토 중(IN_REVIEW). 반려 0 · 출시 클릭 0. 콘솔 웹 로그인 풀림으로 자연 유입 500 숫자 못 읽음.",
   "dashboard_url": "https://claude.ai/code/artifact/0181bc18-0471-4271-91c4-3ad2ccd85176",
   "impressions_since_launch": 6,
   "ad_requests_since_launch": 39,
   "revenue_since_launch_krw": 33,
-  "users_metric": "metrics.json users30(30일 일별 사용자 합, 2026-11-01~11-30). 증감은 11/23 대비.",
+  "users_metric": "metrics.json users30(30일 일별 사용자 합, 2026-11-08~12-07). 증감은 11/30 대비.",
   "new_users_today": null,
   "ad_requests_total": null,
   "fill_rate_total": null,
   "check_cadence": "주 1회 (월요일 19:07)",
   "next_deadlines": [
-    "2026-11-30 — 10월 광고 정산 1,398원 지급 처리 중(PROCESSING)",
-    "2026-12-26 — 인앱 광고 새 운영 정책(자연 유입 누적 500명 미만 앱 광고 제한)"
+    "2026-12-26 — 인앱 광고 새 운영 정책(자연 유입 누적 500명 미만 앱 광고 제한)",
+    "2026-12-31 — 11월 광고 정산 4,885원 지급 예정(PENDING)",
+    "2027-01-03 — 게임 예외(광고 수익 이력 증빙) 폐지(공지 55789)"
   ],
-  "settlement_confirmed_krw": 3903,
-  "settlement_note": "8월분 78원 9/30 · 9월분 3,825원 10/30 지급 완료. 누적 확정 3,903원. 10월분 1,398원(광고 1,271원+VAT 127원, 수수료 0원) 11/30 지급 처리 중(PROCESSING, 아직 COMPLETED 아님).",
+  "settlement_confirmed_krw": 5301,
+  "settlement_note": "8월분 78원 9/30 · 9월분 3,825원 10/30 · 10월분 1,398원 11/30 지급 완료(COMPLETED). 누적 확정 5,301원. 11월분 4,885원(광고 4,441원+VAT 444원, 수수료 0원) 12/31 지급 예정(PENDING). 공지 55739: 정산금 5,000원 미만·역발행 세금계산서 미승인이면 지급 이월될 수 있음.",
   "users_basis": "2026-10-12부터 toss-metrics/metrics.json(콘솔 MCP)의 30일 일별 사용자 합 — 콘솔 홈 「총 유저」와 정의가 달라 지난주(6,379)와 증감 비교 불가",
   "users_note": "2026-10-12~ total_users·apps[].users 는 toss-metrics/metrics.json 의 users30(30일 일별 사용자 합). 콘솔 홈 「총 유저」와 정의가 다르다.",
   "pending_settlement": {
-    "month": "2026-10",
-    "total_krw": 1398,
-    "expected_date": "2026-11-30",
-    "status": "PROCESSING"
+    "month": "2026-11",
+    "total_krw": 4885,
+    "expected_date": "2026-12-31",
+    "status": "PENDING"
   }
 }
