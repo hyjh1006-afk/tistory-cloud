@@ -168,6 +168,21 @@ def vault_login() -> dict:
     return {"ok": bool(tail) and "LOGIN_OK" in last and "LOGIN_FAIL" not in last, "why": last[:200]}
 
 
+def reopen_manage(tid: str) -> None:
+    """보관함 로그인은 Aside 에이전트가 **다른 탭**에서 한다 — 작업 탭은 카카오 비밀번호 화면에 남아 있어
+    그대로 check() 하면 로그아웃으로 판정된다(12/10 실측). 쿠키는 공유되니 작업 탭을 관리 화면으로 다시 연다."""
+    body = attach_js(tid) + f"""
+await P.goto({json.dumps(BLOG + "/manage/posts/")}).catch(() => null);
+await sleep(2500);
+return {{href: P.url()}};
+"""
+    try:
+        res, _ = repl(body, timeout=60)
+        log(f"  · 작업 탭 다시 열기: {res.get('href') or res}")
+    except Stop as exc:
+        log(f"  · 작업 탭 다시 열기 실패: {exc.msg}")
+
+
 def ensure_login(tid: str, check):
     """check() 가 login:false 면 카카오 간편로그인 → (비밀번호 요구면) Aside 보관함 로그인 → 다시 check(). 그래도 아니면 Stop(LOGIN)."""
     r = check()
@@ -186,6 +201,7 @@ def ensure_login(tid: str, check):
         vl = vault_login()
         log(f"  · 보관함 로그인: {json.dumps(vl, ensure_ascii=False)[:240]}")
         if vl.get("ok"):
+            reopen_manage(tid)
             r = check()
             if r.get("login"):
                 log("  ✓ 보관함으로 다시 로그인됨 — 이어서 진행")
