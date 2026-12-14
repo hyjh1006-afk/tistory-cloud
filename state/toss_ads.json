@@ -1,39 +1,39 @@
 {
-  "updated_at": "2026-12-07 19:10",
+  "updated_at": "2026-12-14 19:30",
   "note": "앱인토스 콘솔은 공개 API가 없어 점검 작업이 콘솔을 읽어 이 파일을 갱신한다(2026-08-30부터 주 1회 월요일). 수익은 콘솔이 알려주는 예상값이며 정산 확정 금액이 아니다. total_users는 누적이 아니라 콘솔 홈 대시보드의 최근 30일 롤링 창 수치다(날짜 범위가 매일 하루씩 밀린다).",
   "released": 24,
   "total_apps": 25,
-  "total_users": 1918,
-  "users_delta": 826,
+  "total_users": 3503,
+  "users_delta": 1585,
   "open_inquiries": 0,
-  "impressions": 1473,
-  "estimated_revenue_krw": 11045,
+  "impressions": 1683,
+  "estimated_revenue_krw": 12173,
   "settled_revenue_krw": 5301,
   "commission_rate": "9월분·10월분 모두 수수료 0원(정산 요약 commission 0). commissionInfo appliedRate 는 0.15로 표기되나 실제 적용 안 됨",
   "apps": [
     {
       "name": "HIM엔터테인먼트",
       "type": "보상형·전면형",
-      "users": 1092,
-      "users_delta": 328,
-      "impressions": 866,
-      "cpm_krw": 4885,
-      "revenue_krw": 4230
+      "users": 1799,
+      "users_delta": 707,
+      "impressions": 1058,
+      "cpm_krw": 4952,
+      "revenue_krw": 5239
     },
     {
       "name": "월요일 파쇄소",
       "type": "보상형",
-      "users": 450,
-      "users_delta": 421,
-      "impressions": 193,
-      "cpm_krw": 13938,
-      "revenue_krw": 2690
+      "users": 1345,
+      "users_delta": 895,
+      "impressions": 203,
+      "cpm_krw": 13571,
+      "revenue_krw": 2755
     },
     {
       "name": "맛있는 키보드",
       "type": "보상형",
-      "users": 15,
-      "users_delta": -4,
+      "users": 19,
+      "users_delta": 4,
       "impressions": 130,
       "cpm_krw": 7354,
       "revenue_krw": 956
@@ -41,8 +41,8 @@
     {
       "name": "마법컴팩트",
       "type": "보상형·전면형",
-      "users": 81,
-      "users_delta": -6,
+      "users": 68,
+      "users_delta": -13,
       "impressions": 47,
       "cpm_krw": 14468,
       "revenue_krw": 680
@@ -50,17 +50,17 @@
     {
       "name": "제4생활관",
       "type": "전면형·보상형",
-      "users": 51,
-      "users_delta": 7,
-      "impressions": 36,
-      "cpm_krw": 6583,
-      "revenue_krw": 237
+      "users": 49,
+      "users_delta": -2,
+      "impressions": 37,
+      "cpm_krw": 6838,
+      "revenue_krw": 253
     },
     {
       "name": "달의 뒷면",
       "type": "전면형·배너",
       "users": 15,
-      "users_delta": 13,
+      "users_delta": 0,
       "impressions": 40,
       "cpm_krw": 23800,
       "revenue_krw": 952
@@ -68,8 +68,8 @@
     {
       "name": "클럽오또",
       "type": "보상형",
-      "users": 26,
-      "users_delta": -4,
+      "users": 24,
+      "users_delta": -2,
       "impressions": 2,
       "cpm_krw": 67500,
       "revenue_krw": 135
@@ -77,17 +77,17 @@
     {
       "name": "HIM엔터 사옥",
       "type": "—",
-      "users": 49,
-      "users_delta": -1,
-      "impressions": 4,
-      "cpm_krw": 28000,
-      "revenue_krw": 112
+      "users": 47,
+      "users_delta": -2,
+      "impressions": 11,
+      "cpm_krw": 13636,
+      "revenue_krw": 150
     },
     {
       "name": "세탁기 넣어도 돼?",
       "type": "전면형·배너",
-      "users": 8,
-      "users_delta": 2,
+      "users": 6,
+      "users_delta": -2,
       "impressions": 32,
       "cpm_krw": 25531,
       "revenue_krw": 817
@@ -95,8 +95,8 @@
     {
       "name": "빈 페이지",
       "type": "전면형",
-      "users": 17,
-      "users_delta": 12,
+      "users": 15,
+      "users_delta": -2,
       "impressions": 6,
       "cpm_krw": 8333,
       "revenue_krw": 50
@@ -105,7 +105,7 @@
       "name": "길가 식물 수집",
       "type": "보상형",
       "users": 37,
-      "users_delta": -3,
+      "users_delta": 0,
       "impressions": 4,
       "cpm_krw": 11750,
       "revenue_krw": 47
@@ -113,8 +113,8 @@
     {
       "name": "여보세요",
       "type": "전면형",
-      "users": 1,
-      "users_delta": -1,
+      "users": 2,
+      "users_delta": 1,
       "impressions": 7,
       "cpm_krw": 3571,
       "revenue_krw": 25
@@ -122,8 +122,8 @@
     {
       "name": "인생시계",
       "type": "전면형",
-      "users": 1,
-      "users_delta": 0,
+      "users": 0,
+      "users_delta": -1,
       "impressions": 5,
       "cpm_krw": 4800,
       "revenue_krw": 24
@@ -131,8 +131,8 @@
     {
       "name": "오늘 뭐 입지?",
       "type": "전면형",
-      "users": 2,
-      "users_delta": 0,
+      "users": 0,
+      "users_delta": -2,
       "impressions": 6,
       "cpm_krw": 3333,
       "revenue_krw": 20
@@ -140,8 +140,8 @@
     {
       "name": "안 피워도 돼",
       "type": "보상형·배너",
-      "users": 1,
-      "users_delta": 0,
+      "users": 0,
+      "users_delta": -1,
       "impressions": 35,
       "cpm_krw": 543,
       "revenue_krw": 19
@@ -150,7 +150,7 @@
       "name": "탐조 수첩",
       "type": "보상형",
       "users": 14,
-      "users_delta": 12,
+      "users_delta": 0,
       "impressions": 3,
       "cpm_krw": 5000,
       "revenue_krw": 15
@@ -168,7 +168,7 @@
       "name": "안 마셔도 돼",
       "type": "보상형·배너",
       "users": 2,
-      "users_delta": 1,
+      "users_delta": 0,
       "impressions": 26,
       "cpm_krw": 423,
       "revenue_krw": 11
@@ -176,8 +176,8 @@
     {
       "name": "ADHD야 나가자",
       "type": "전면형",
-      "users": 0,
-      "users_delta": -2,
+      "users": 4,
+      "users_delta": 4,
       "impressions": 2,
       "cpm_krw": 2000,
       "revenue_krw": 4
@@ -186,7 +186,7 @@
       "name": "오늘 얼마 벌었어?",
       "type": "전면형",
       "users": 1,
-      "users_delta": 1,
+      "users_delta": 0,
       "impressions": 2,
       "cpm_krw": 2000,
       "revenue_krw": 4
@@ -195,7 +195,7 @@
       "name": "빙고빙수",
       "type": "보상형",
       "users": 16,
-      "users_delta": 14,
+      "users_delta": 0,
       "impressions": 1,
       "cpm_krw": 0,
       "revenue_krw": 0
@@ -203,8 +203,8 @@
     {
       "name": "오늘 버려도 돼?",
       "type": "전면형·배너",
-      "users": 12,
-      "users_delta": 10,
+      "users": 13,
+      "users_delta": 1,
       "impressions": 3,
       "cpm_krw": 0,
       "revenue_krw": 0
@@ -213,7 +213,7 @@
       "name": "한 단어만 써도 돼",
       "type": "전면형",
       "users": 10,
-      "users_delta": 9,
+      "users_delta": 0,
       "impressions": 0,
       "cpm_krw": 0,
       "revenue_krw": 0
@@ -222,14 +222,14 @@
       "name": "머지빌리지",
       "type": "—",
       "users": 17,
-      "users_delta": 17,
+      "users_delta": 0,
       "impressions": 16,
       "cpm_krw": 375,
       "revenue_krw": 6
     }
   ],
   "pending_review": [],
-  "pending_review_note": "12/07(월) 회차. OPEN 24개 전부 최신 승인 번들이 라이브(sweep.py). 마법컴팩트 20261205-19 라이브 · 앱 정보 검토 중(IN_REVIEW). 반려 0 · 출시 클릭 0. 콘솔 웹 로그인 풀림으로 자연 유입 500 숫자 못 읽음.",
+  "pending_review_note": "12/14(월) 회차. OPEN 24개 전부 최신 승인 번들이 라이브(sweep.py). 마법컴팩트 20261214-21 12/14 라이브 · 앱 정보 APPROVED. 반려 0 · 출시 클릭 0. 자연 유입 500: 맛있는 키보드·HIM엔터테인먼트만 「계속 운영」, 나머지는 12/26 광고 회수 예정.",
   "dashboard_url": "https://claude.ai/code/artifact/0181bc18-0471-4271-91c4-3ad2ccd85176",
   "impressions_since_launch": 6,
   "ad_requests_since_launch": 39,
