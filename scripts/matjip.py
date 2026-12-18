@@ -702,7 +702,10 @@ def cmd_export(a) -> int:
         for n in a.nums:
             u = v["uuids"][n - 1]
             before = set(os.listdir(raw))
-            r = subprocess.run(["osascript", "-e", f'tell application "Photos" to export {{media item id "{u}/L0/001"}} to POSIX file "{raw}" with using originals'],
+            # 원본(with using originals)이 아니라 **사진 앱에서 보이는 그대로**(편집본: 돌리기·자르기 반영, JPEG) 내보낸다.
+            # 12/18 대표님 「아직도 회전된 채로 올라가는 사진들」 — 사진 앱에서 돌려 둔 사진이 원본 내보내기로는 촬영 때 방향(EXIF 6)으로
+            # 나가 /292·/313 등에 90° 누워 올라갔다. 루틴이 보고 판단하는 확인판도 사진 앱 미리보기라 이래야 본 그림과 같다.
+            r = subprocess.run(["osascript", "-e", f'tell application "Photos" to export {{media item id "{u}/L0/001"}} to POSIX file "{raw}"'],
                                capture_output=True, text=True, timeout=300)
             new = sorted(set(os.listdir(raw)) - before)
             src = str(raw / new[0]) if new else derivative(u)
@@ -715,6 +718,15 @@ def cmd_export(a) -> int:
                 src = conv
             dst = out / f"{a.id}_{n:02d}.jpg"
             dst.write_bytes(strip_to_jpeg_bytes(src, 1400, int(v.get("rot", {}).get(str(n), 0))))
+            prev = derivative(u)
+            if prev:                    # 확인판(미리보기)과 가로·세로가 다르면 방향이 어긋난 것 — 루틴이 본 그림과 다르게 나가지 않게 멈춘다
+                from PIL import Image as _I
+                pw_, ph_ = _I.open(prev).size
+                ow_, oh_ = _I.open(dst).size
+                r_ = int(v.get("rot", {}).get(str(n), 0)) % 180
+                if (pw_ > ph_) != ((ow_ > oh_) if r_ == 0 else (ow_ <= oh_)) and abs(pw_ - ph_) > 0.05 * max(pw_, ph_):
+                    print(f"  ✗ {n}번: 사진 앱 미리보기({pw_}x{ph_})와 내보낸 사진({ow_}x{oh_}) 방향이 다름 — 원본 방향 정보 확인 필요")
+                    return 1
             paths.append(str(dst))
     finally:
         shutil.rmtree(raw, ignore_errors=True)

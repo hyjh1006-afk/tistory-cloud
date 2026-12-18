@@ -137,6 +137,42 @@ return await P.evaluate(async (D) => {{
     return pw.repl(body)[0]
 
 
+def open_swap(tid: str, d: dict) -> dict:
+    """이미 올린 글의 사진 몇 장만 새 파일로 바꾼다(본문 글·다른 사진·장소 카드·고지 그림은 그대로).
+    d["idx"] = 바꿀 사진 번호(본문 순서, 1부터) — 그 figure 를 <p>[[IMGn]]</p> 로 바꿔 두면 평소 place_image 가 올린다.
+    12/18 대표님 「아직도 회전된 채로 올라가는 사진들 있는데」 — 누운 사진을 돌린 사본으로 교체하는 데 쓴다."""
+    body = pw.attach_js(tid) + f"""
+const D = {json.dumps(d, ensure_ascii=False)};
+await P.goto({json.dumps(pw.BLOG)} + '/manage/newpost/' + D.id + '?type=post&returnURL=ENTRY');
+let ready = false;
+for (let i = 0; i < 50; i++) {{
+  const u = P.url();
+  if (/auth\\/login|accounts\\.kakao\\.com/.test(u)) return {{login:false, href:u}};
+  try {{ ready = await P.evaluate(() => !!document.querySelector('#post-title-inp') && !!(window.tinymce && tinymce.get('editor-tistory')) && tinymce.get('editor-tistory').getBody().textContent.length > 50); }} catch (e) {{}}
+  if (ready) break; await sleep(400);
+}}
+if (!ready) return {{error:'편집기가 안 뜸(또는 본문이 비어 있음)', href:P.url()}};
+await sleep(2000);
+return await P.evaluate((D) => {{
+  const ed = tinymce.get('editor-tistory');
+  const doc = ed.getBody();
+  const title = document.querySelector('#post-title-inp').value;
+  if (title !== D.title) return {{ok:false, why:'제목이 다름: ' + title}};
+  const isImg = i => /kakaocdn|daumcdn|tistory/.test(i.getAttribute('src') || '');
+  const nFigs = [...doc.querySelectorAll('figure img')].filter(isImg).length;
+  const figs = [...doc.querySelectorAll('figure.imageblock, figure[data-ke-type=image]')]
+    .filter(f => !f.querySelector('img[data-filename*="coupang_disclosure"]'));
+  const bad = D.idx.filter(k => k < 1 || k > figs.length);
+  if (bad.length) return {{ok:false, why:'사진 번호 범위 밖 ' + bad + ' (사진 ' + figs.length + '장)'}};
+  D.idx.forEach((k, j) => {{ const p = doc.ownerDocument.createElement('p'); p.textContent = '[[IMG' + (j + 1) + ']]'; figs[k - 1].replaceWith(p); }});
+  ed.setDirty(true); ed.fire('change');
+  return {{ok:true, nFigs, nPhotos: figs.length, coupang: /link\\.coupang\\.com|coupang\\.com\\/vp\\//.test(doc.innerHTML),
+    place: !!doc.querySelector('figure[data-ke-type=location]')}};
+}}, D);
+"""
+    return pw.repl(body)[0]
+
+
 def real_key(tid: str) -> dict:
     """DOM 으로만 바꾼 본문은 티스토리가 옛 내용을 저장한다(11/21 실측) → 마지막 문단 끝에서 진짜 키(공백 → Backspace)."""
     body = pw.attach_js(tid) + """
@@ -376,21 +412,24 @@ def add_coupang(html: str, items: list[dict]) -> str:
 
 def run(path: str, dry: bool) -> int:
     d = json.loads(Path(path).read_text(encoding="utf-8"))
-    it = {"title": d["title"].strip(), "cat": d.get("category", "맛집"), "at": d.get("at"), "html": d["html"]}
+    swap = d.get("swap")                # [{"n": 본문 사진 번호, "image": 새 파일}] — 이미 올린 글(edit_id)의 사진만 바꿔 끼운다(open_swap)
+    if swap and not d.get("edit_id"):
+        raise Stop(GATE, "swap 은 edit_id 와 같이 써야 함")
+    it = {"title": d["title"].strip(), "cat": d.get("category", "맛집"), "at": d.get("at"), "html": "" if swap else d["html"]}
     if d.get("coupang"):
         it["html"] = add_coupang(it["html"], d["coupang"])
     it["html"] = pw.ensure_disclosure(it["html"])   # 쿠팡 링크가 있으면 글 맨 끝에 고지 그림 자리(대표님 11/28 「맨 아래 그림으로」)
     nb = d.get("not_before")            # 하루 새 글 한도에 걸린 글 — 그날 전엔 안 올린다(11/22: 하루 6번째 글이 캡챠 통과 뒤에도 안 생김)
     if nb and time.strftime("%Y-%m-%d") < nb:
         raise Stop(GATE, f"not_before {nb} — 오늘은 올리지 않음(하루 새 글 한도)")
-    imgs = list(d.get("images", []))
+    imgs = [s_["image"] for s_ in swap] if swap else list(d.get("images", []))
     if pw.DISC_HOLDER in it["html"]:               # 고지 그림은 사진 하나처럼 마지막 번호로 올린다
         imgs.append(pw.DISC_PNG)
         it["html"] = it["html"].replace(pw.DISC_HOLDER, f"[[IMG{len(imgs)}]]")
     edit_id = d.get("edit_id")          # 있으면 새 글이 아니라 그 글을 고친다(open_edit)
     n_figs = len(imgs) + len(set(re.findall(r"\[\[KEEP(\d+)\]\]", it["html"])))
     holders = sorted(set(int(x) for x in re.findall(r"\[\[IMG(\d+)\]\]", it["html"])))
-    if holders != list(range(1, len(imgs) + 1)):
+    if not swap and holders != list(range(1, len(imgs) + 1)):
         raise Stop(GATE, f"자리표시 {holders} 와 사진 {len(imgs)}장이 안 맞음")
     for p in imgs:
         if not Path(p).exists():
@@ -435,7 +474,12 @@ def run(path: str, dry: bool) -> int:
                 raise Stop(GATE, "자동저장 슬롯을 못 비움")
             parked = True
         lock.touch()
-        if edit_id:
+        sw = None
+        if swap:
+            r = sw = open_swap(tid, {"id": edit_id, "title": it["title"], "idx": [int(s_["n"]) for s_ in swap]})
+            log(f"  기존 글 /{edit_id} 사진 교체 준비: {json.dumps(r, ensure_ascii=False)[:200]}")
+            n_figs = r.get("nFigs") or 0
+        elif edit_id:
             n_keep = len(set(re.findall(r"\[\[KEEP(\d+)\]\]", it["html"])))
             r = open_edit(tid, {"id": edit_id, "title": it["title"], "html": it["html"], "nKeep": n_keep, "needLoc": "[[KEEPLOC]]" in it["html"]})
             log(f"  기존 글 /{edit_id} 편집: {json.dumps(r, ensure_ascii=False)[:200]}")
@@ -474,9 +518,9 @@ def run(path: str, dry: bool) -> int:
             "공개": st.get("open20") and not st.get("open0") and not st.get("open15") and st.get("btnText") == vis["btn"] and st.get("btnDisabled") is False,
             "태그 없음": st.get("tags", "x") == "",
         }
-        if pw.has_coupang(it["html"]):
+        if (sw or {}).get("coupang") or pw.has_coupang(it["html"]):
             g["고지 그림 맨 끝"] = bool(st.get("disc"))   # 쿠팡 링크 글은 마지막 블록이 고지 그림이어야 저장(대표님 11/28)
-        if d.get("place") or "[[KEEPLOC]]" in it["html"]:
+        if d.get("place") or "[[KEEPLOC]]" in it["html"] or (sw or {}).get("place"):
             g["장소 카드"] = bool(st.get("place"))
         if it["at"]:
             wd, hm = it["at"].split(" ")
