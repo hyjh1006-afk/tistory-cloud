@@ -705,13 +705,24 @@ def cmd_export(a) -> int:
             # 원본(with using originals)이 아니라 **사진 앱에서 보이는 그대로**(편집본: 돌리기·자르기 반영, JPEG) 내보낸다.
             # 12/18 대표님 「아직도 회전된 채로 올라가는 사진들」 — 사진 앱에서 돌려 둔 사진이 원본 내보내기로는 촬영 때 방향(EXIF 6)으로
             # 나가 /292·/313 등에 90° 누워 올라갔다. 루틴이 보고 판단하는 확인판도 사진 앱 미리보기라 이래야 본 그림과 같다.
-            r = subprocess.run(["osascript", "-e", f'tell application "Photos" to export {{media item id "{u}/L0/001"}} to POSIX file "{raw}"'],
-                               capture_output=True, text=True, timeout=300)
-            new = sorted(set(os.listdir(raw)) - before)
-            src = str(raw / new[0]) if new else derivative(u)
-            if not src:
-                print(f"  ✗ {n}번 원본·미리보기 둘 다 없음 ({r.stderr.strip()[:120]})")
-                continue
+            # 12/18: 사진 앱은 `.sb-…` 임시 파일에 쓰다 이름을 바꾼다 → 다 쓴 파일만 집는다. 내보내기가 실패하면
+            # 예전엔 미리보기(480x360)로 조용히 떨어져 저화질로 올라갈 뻔했다 → 한 번 더 시도하고, 그래도 없으면 멈춘다.
+            new, r = [], None
+            for _try in range(2):
+                r = subprocess.run(["osascript", "-e", f'tell application "Photos" to export {{media item id "{u}/L0/001"}} to POSIX file "{raw}"'],
+                                   capture_output=True, text=True, timeout=300)
+                for _ in range(30):
+                    cur = sorted(set(os.listdir(raw)) - before)
+                    new = [f for f in cur if ".sb-" not in f]
+                    if new or not cur:
+                        break
+                    time.sleep(1)
+                if new:
+                    break
+            if not new:
+                print(f"  ✗ {n}번 사진 앱 내보내기 실패 — 미리보기(저화질)로는 올리지 않음 ({(r.stderr if r else '').strip()[:120]})")
+                return 1
+            src = str(raw / new[0])
             if src.lower().endswith((".heic", ".heif")):
                 conv = str(raw / f"conv_{n}.jpg")
                 subprocess.run(["sips", "-s", "format", "jpeg", src, "--out", conv], capture_output=True)
