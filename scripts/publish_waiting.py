@@ -211,11 +211,14 @@ def ensure_login(tid: str, check):
 
 
 def alert_owner(text: str) -> None:
-    """대표님 텔레그램(CHACAP 봇)으로 한 줄. 실패하면 맥 알림만."""
+    """대표님 텔레그램(CHACAP 봇)으로 한 줄. 실패하면 맥 알림만.
+    공용 tg-alert.sh 로 보낸다 — 같은 문구 6시간 1회, 보낸 세션이 기록돼 run-watch 가 같은 막힘을 또 보내지 않는다(대표님 12/21 「중복으로 안오게」)."""
     try:
-        import chacap
-        chacap.Tg().send(text)
-        log("  · 텔레그램으로 알림 보냄")
+        r = subprocess.run([os.path.expanduser("~/.claude/tools/tg-alert.sh"), "티스토리 발행: " + text],
+                           capture_output=True, text=True, timeout=60)
+        if r.returncode != 0:
+            raise RuntimeError((r.stdout or r.stderr or "").strip()[:80])
+        log(f"  · 텔레그램으로 알림 보냄 ({(r.stdout or '').strip()})")
     except BaseException as exc:  # noqa: BLE001 — 키체인 없음(SystemExit) 포함, 알림 실패가 본 작업을 막지 않게
         log(f"  · 텔레그램 알림 실패: {exc}")
         notify(text)
