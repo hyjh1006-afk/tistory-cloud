@@ -11,7 +11,8 @@
   chacap.sh relay --match <정규식>    URL 이 맞는 탭의 캡챠를 중계 (cedar_post.sh 가 부른다)
 
 relay 종료 코드
-  0  대표님 답을 넣었고 캡챠가 사라짐(또는 페이지 이동)
+  0  대표님 답을 넣었고 캡챠가 사라짐(또는 페이지 이동) · 답을 기다리는 사이 캡챠가 사라짐(대표님이 맥에서 직접 풂)
+     → 어느 쪽이든 「통과」만 뜻한다. 저장됐는지는 부른 쪽(verify_saved)이 목록으로 확인한다.
   3  답장 없음(시간 초과) 또는 대표님이 「패스」
   4  중계 불가 — 텔레그램 설정 없음 / 캡챠 iframe·입력칸 못 찾음 (화면은 보냈음)
   2  Aside 오류
@@ -47,6 +48,8 @@ LOG_PATH = LOG_DIR / f"chacap_{datetime.now():%Y%m%d_%H%M%S}.log"
 IFR = 'iframe[src*="dkaptcha"]'
 PASS_WORDS = {"패스", "pass", "/pass", "취소", "/cancel", "스킵", "skip"}
 NEW_WORDS = {"새로", "새로고침", "/new", "new", "다시"}
+GONE = "\x00captcha-gone"   # wait_text 가 「답 대신 캡챠가 사라졌다」를 알릴 때 쓰는 값(사람이 보낼 수 없는 글자)
+CHECK_EVERY_S = 20           # 답을 기다리는 동안 캡챠가 아직 있는지 보는 간격
 
 OK, ASIDE_ERR, NO_ANSWER, CANT = 0, 2, 3, 4
 
@@ -125,10 +128,19 @@ class Tg:
             last = ups[-1]["update_id"]
         return (last + 1) if last is not None else 0
 
-    def wait_text(self, offset: int, deadline: float) -> tuple[str | None, int]:
-        """대표님 채팅에서 온 다음 글자 메시지. 다른 채팅에서 온 건 무시한다."""
+    def wait_text(self, offset: int, deadline: float, check=None,
+                  check_every: float = CHECK_EVERY_S) -> tuple[str | None, int]:
+        """대표님 채팅에서 온 다음 글자 메시지. 다른 채팅에서 온 건 무시한다.
+        check 가 있으면 check_every 초마다 불러, 참(사라짐)을 돌려주면 답 대신 GONE 을 돌려준다.
+        (12/21 실측: 대표님이 맥 화면에서 직접 풀면 텔레그램 답은 캡챠가 사라진 뒤에 와 입력이 터졌다)"""
+        last_check = time.time()
         while time.time() < deadline:
-            wait = int(max(1, min(50, deadline - time.time())))
+            if check and time.time() - last_check >= check_every:
+                last_check = time.time()
+                if check():
+                    return GONE, offset
+            span = min(50, check_every) if check else 50
+            wait = int(max(1, min(span, deadline - time.time())))
             try:
                 ups = self.call("getUpdates", {"offset": offset, "timeout": wait,
                                                "allowed_updates": json.dumps(["message"])}, timeout=wait + 15)
@@ -289,6 +301,29 @@ return {{filled: true, how, after, msg, clickErr, enabled}};
     return repl(body)[0]
 
 
+def frame_state(tid, match) -> dict:
+    """캡챠 iframe 이 지금 화면에 있나 — 기다리지 않고 지금 모습만 본다."""
+    body = attach_js(tid, match) + """
+const ifr = P.locator(IFR).first();
+const found = await ifr.count() > 0;
+const visible = found ? await ifr.isVisible().catch(() => false) : false;
+return {found, visible, url: P.url()};
+"""
+    return repl(body, timeout=40)[0]
+
+
+def captcha_gone(tid, match) -> str | None:
+    """대표님이 맥에서 직접 풀어 캡챠가 사라졌으면 그 모습('gone'), 아직 있거나 탭을 못 보면 None.
+    잠깐 다시 그려지는 순간을 「사라짐」으로 착각하지 않게 3초 간격으로 두 번 다 없을 때만 사라졌다고 본다."""
+    for i in range(2):
+        st = frame_state(tid, match)
+        if st.get("error") or st.get("visible"):
+            return None
+        if i == 0:
+            time.sleep(3)
+    return "gone"
+
+
 def reload_frame(tid, match) -> dict:
     """11/27 실측: 캡챠 iframe 이 「Bad Request」만 띄우고 입력칸이 없었다(문제를 못 받아 옴).
     iframe 주소를 다시 불러 문제를 새로 받는다 — 사람이 풀 문제를 다시 받아 오는 것뿐, 우회가 아니다."""
@@ -418,7 +453,11 @@ def cmd_relay(a) -> int:
         else:
             safe(tg.send, cap + "\n(화면 캡처 실패 — 맥에서 확인해 주세요)")
         while True:
-            ans, off = tg.wait_text(off, deadline_total)
+            ans, off = tg.wait_text(off, deadline_total, check=lambda: captcha_gone(a.tid, a.match))
+            if ans == GONE:
+                safe(tg.send, "✅ 캡챠가 화면에서 사라졌습니다(맥에서 푸신 듯) — 발행을 이어 갑니다. 이 사진엔 답 안 하셔도 됩니다.")
+                log("✓ 답을 기다리는 사이 캡챠가 사라짐 — 통과로 보고 저장 확인으로 넘김")
+                return OK
             if ans is None:
                 safe(tg.send, f"⌛ {a.wait_min}분 동안 답이 없어 이번 건은 넘깁니다. 편집기 탭은 열어 둡니다.")
                 log("✗ 답장 없음 — 시간 초과")
@@ -438,6 +477,11 @@ def cmd_relay(a) -> int:
         r = type_answer(a.tid, a.match, ans)
         log(f"  입력 결과: {r}")
         if r.get("error") or not r.get("filled"):
+            # 12/21 /321: 답이 오기 전에 대표님이 맥에서 풀어 iframe 이 이미 없었다 → fill 예외 → rc 4 인데 글은 저장돼 있었다
+            if captcha_gone(a.tid, a.match):
+                safe(tg.send, "✅ 캡챠가 이미 사라져 있었습니다(맥에서 푸신 듯) — 발행을 이어 갑니다.")
+                log("✓ 입력하려 보니 캡챠가 이미 없음 — 통과로 보고 저장 확인으로 넘김")
+                return OK
             safe(tg.send, f"⚠️ 입력칸에 넣지 못했습니다({str(r.get('error') or r.get('typed'))[:80]}). 맥에서 직접 넣어 주세요.")
             return CANT
         if r.get("after") in ("gone", "navigated"):
@@ -471,6 +515,29 @@ def harness_url() -> str:
     return "data:text/html;charset=utf-8," + urllib.parse.quote(top)
 
 
+def _fake_tg() -> "Tg":
+    """키체인·네트워크 없이 wait_text 를 시험하는 가짜 봇 — getUpdates 는 늘 빈 손으로 돌아온다."""
+    t = Tg.__new__(Tg)
+    t.chat = "selftest"
+    t.call = lambda *_a, **_k: (time.sleep(0.05), [])[1]
+    return t
+
+
+def wait_gone_offline() -> bool:
+    """check 가 참이면 GONE, 거짓이면 시간 초과(None) — 루프 자체가 맞는지."""
+    t = _fake_tg()
+    a, _ = t.wait_text(0, time.time() + 5, check=lambda: "gone", check_every=0)
+    b, _ = t.wait_text(0, time.time() + 1, check=lambda: None, check_every=0)
+    return a == GONE and b is None
+
+
+def wait_text_real_check(m: str) -> bool:
+    """하네스 탭(캡챠 이미 지워짐)에 진짜 captcha_gone 을 물려 답 대기 중 감지가 되는지."""
+    t = _fake_tg()
+    ans, _ = t.wait_text(0, time.time() + 40, check=lambda: captcha_gone(None, m), check_every=1)
+    return ans == GONE
+
+
 def cmd_selftest(_a) -> int:
     """텔레그램 없이 Aside 쪽(캡처·입력·통과 판정)만 시험한다. 다른 출처 iframe 을 흉내낸 가짜 캡챠 페이지로."""
     aside_sh = os.path.expanduser("~/.claude/tools/screen/aside.sh")
@@ -490,13 +557,21 @@ def cmd_selftest(_a) -> int:
         ok1 = bool(info.get("visible") and info.get("inputs") and jpg and len(jpg) > 2000)
         log(f"캡처: {'O' if ok1 else 'X'} {({k: v for k, v in info.items() if k != 'url'})} 사진 {len(jpg or b'')}바이트")
         (LOG_DIR / "chacap_selftest.jpg").write_bytes(jpg or b"")
+        ok_present = captcha_gone(None, m) is None
+        log(f"캡챠가 있을 때 「사라짐」 아님: {'O' if ok_present else 'X'}")
         r1 = type_answer(None, m, "3")
         ok2 = r1.get("filled") and r1.get("after") == "still"
         log(f"틀린 답 → 남아 있어야 함: {'O' if ok2 else 'X'} {r1}")
         r2 = type_answer(None, m, "7")
         ok3 = r2.get("filled") and r2.get("after") == "gone"
         log(f"맞는 답 → 사라져야 함: {'O' if ok3 else 'X'} {r2}")
-        bad = sum(not x for x in (ok1, ok2, ok3))
+        # 12/21 재현: 캡챠가 사라진 뒤(대표님이 맥에서 직접 풂)에 답이 와도 「통과」로 봐야 한다
+        r3 = type_answer(None, m, "7")
+        ok4 = bool(r3.get("error") or not r3.get("filled")) and captcha_gone(None, m) == "gone"
+        log(f"사라진 뒤 입력 → 실패하되 「사라짐」으로 판정: {'O' if ok4 else 'X'} {str(r3)[:120]}")
+        ok5 = wait_gone_offline() and wait_text_real_check(m)
+        log(f"답 기다리는 중 사라짐 감지: {'O' if ok5 else 'X'}")
+        bad = sum(not x for x in (ok1, ok_present, ok2, ok3, ok4, ok5))
     finally:
         close_all()
     log("✓ selftest 통과" if not bad else f"✗ selftest 실패 {bad}건")
