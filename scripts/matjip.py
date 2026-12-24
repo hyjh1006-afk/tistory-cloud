@@ -39,6 +39,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import glob
+import http.client
 import json
 import math
 import os
@@ -625,13 +626,30 @@ def match_answers(st: dict, msgs: list[dict]) -> dict[str, list[dict]]:
     return got
 
 
+def peek_retry(tg, tries: int = 3, pause: float = 3) -> Exception | None:
+    """메시지 읽기(되풀이해도 안전)를 네트워크 오류에만 다시 해 본다. 끝내 안 되면 그 오류를 돌려준다.
+    12/05~24: 텔레그램이 `Connection reset by peer` 를 자주 내서 `collect --wait` 가 도중에 죽었다."""
+    err = None
+    for i in range(tries):
+        if i:
+            time.sleep(pause)
+        try:
+            tg.peek()
+            return None
+        except (OSError, http.client.HTTPException, ValueError) as e:   # 끊김·시간 초과·SSL / 잘린 응답 / 깨진 JSON
+            err = e
+    return err
+
+
 def cmd_collect(a) -> int:
     st = load_state()
     tg = tg_inbox.Tg()
     deadline = time.time() + a.wait * 60
     quiet_until = None
+    read_once = False
     while True:
-        tg.peek()                                   # 새 메시지를 일지에 적기만 한다(확인 처리 안 함 — CHACAP 몫)
+        err = peek_retry(tg)                        # 새 메시지를 일지에 적기만 한다(확인 처리 안 함 — CHACAP 몫)
+        read_once = read_once or err is None
         st = load_state()                           # 기다리는 동안 scan·ask 가 state 를 바꿀 수 있다 — 매번 새로 읽는다(11/22 오래 든 state 로 덮어써 방문 하나가 사라짐)
         msgs = tg_inbox.read_journal()
         got = match_answers(st, msgs)
@@ -664,7 +682,9 @@ def cmd_collect(a) -> int:
     for m in unmatched_answers(st, tg_inbox.read_journal()):
         when = dt.datetime.fromtimestamp(m["date"], KST).strftime("%m-%d %H:%M")
         print(f"UNMATCHED\t{m['update_id']}\t{when}\t후보={','.join(m['cands'])}\t" + m["text"].replace("\n", " / ")[:300])
-    return 0
+    if err:                                         # 못 읽은 것을 「답 없음」으로 넘기지 않는다
+        print(f"⚠ 텔레그램 {'마지막 읽기 실패' if read_once else '한 번도 못 읽음'}({type(err).__name__}: {err}) — 새 답이 빠졌을 수 있으니 collect 를 다시")
+    return 0 if read_once else 1
 
 
 def strip_to_jpeg_bytes(src: str, max_px: int, rot: int = 0) -> bytes:
